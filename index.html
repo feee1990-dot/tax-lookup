@@ -53,6 +53,18 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr.hi td{background:var(--hi)}
 pre{overflow-x:auto;font-size:12px;background:var(--bg);padding:10px;border-radius:8px;max-height:300px}
 .note{font-size:13px;color:var(--mute)}
+.prog{margin:12px 0 0;font-size:14px;color:var(--mute);min-height:1.4em}
+.verdict{margin-top:14px;border:2px solid var(--acc);border-radius:14px;padding:18px 20px}
+.verdict .meta{font-size:14px;color:var(--mute);margin-bottom:4px}
+.verdict.done{border-color:var(--ok)}
+.verdict.todo{border-color:#d92d20}
+.alert{margin-top:14px;border:2px solid #d92d20;background:light-dark(#fff1f0,#3a1512);border-radius:12px;padding:14px 16px}
+.alert h3{margin:0 0 8px;font-size:17px;color:light-dark(#b42318,#ff8a80)}
+.alert ul{margin:0;padding-left:20px}.alert li{margin:6px 0}
+.alert.caution{border-color:#f79009;background:light-dark(#fffaeb,#3a2a0f)}.alert.caution h3{color:light-dark(#b54708,#f5a35c)}
+.alert button,.alert a.btn{min-height:34px;padding:0 12px;font-size:14px;margin-left:8px;border-radius:6px}
+a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;text-decoration:none;font-weight:600}
+.settings{margin-top:36px;border-top:1px solid var(--line);padding-top:8px}
 .hidden{display:none}
 @media(max-width:900px){.g-main{grid-template-columns:repeat(2,minmax(0,1fr))}.g-main>div:first-child{grid-column:1/-1}.g-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.g-main,.g-4,.g-keys,.g-man{grid-template-columns:minmax(0,1fr)}table{font-size:13px}}
@@ -61,7 +73,7 @@ pre{overflow-x:auto;font-size:12px;background:var(--bg);padding:10px;border-radi
 <body>
 <div class="band">
   <h1>부동산 평가 조회기</h1>
-  <p class="sub">주소·호수·평가기준일·목적을 넣으면 건축물대장, 공시지가, 실거래가를 모으고 기준시가와 계산 근거를 정리합니다. 인증키는 이 브라우저에만 저장됩니다.</p>
+  <p class="sub">주소·호수·평가기준일·목적을 넣고 조회를 누르면 평가액이 맨 위에 나옵니다.</p>
 
   <form id="f" class="grid g-main">
     <div><label for="q">주소 (지번 또는 도로명)</label><input id="q" placeholder="예: 인천 서해구 가정동 617-3" autocomplete="off"></div>
@@ -71,32 +83,20 @@ pre{overflow-x:auto;font-size:12px;background:var(--bg);padding:10px;border-radi
     <div><label for="purpose">평가 목적</label><select id="purpose"><option value="gift">증여세</option><option value="inh">상속세</option><option value="trans">양도세</option><option value="vat">부가세 안분</option></select></div>
     <button id="go" type="submit">조회</button>
   </form>
+  <div id="keyAlert" class="alert hidden"></div>
+  <p id="prog" class="prog"></p>
 
-  <details id="manualBox">
-    <summary>주소 변환이 안 될 때: 직접 입력</summary>
-    <div class="grid g-man" style="margin-top:10px">
-      <div><label for="bjd">법정동코드 10자리</label><input id="bjd" inputmode="numeric" placeholder="2827510600"></div>
-      <div><label for="san">산 여부</label><input id="san" placeholder="비우면 일반, 산이면 1"></div>
-      <div><label for="bun">본번</label><input id="bun" inputmode="numeric" placeholder="617"></div>
-      <div><label for="ji">부번</label><input id="ji" inputmode="numeric" placeholder="3"></div>
-      <button id="goManual" type="button" class="ghost">이 값으로 조회</button>
-    </div>
-  </details>
 
-  <details id="keyBox">
-    <summary id="keyState">인증키 설정</summary>
-    <div class="grid g-keys" style="margin-top:10px">
-      <div><label for="kData">공공데이터포털 일반 인증키</label><input id="kData" type="password" autocomplete="off" placeholder="붙여넣기"></div>
-      <div><label for="kVw">브이월드 인증키</label><input id="kVw" type="password" autocomplete="off" placeholder="붙여넣기"></div>
-      <button id="saveKeys" type="button">저장</button>
-    </div>
-    <p class="note">저장한 키는 다시 표시되지 않습니다. 빈 칸으로 저장하면 기존 키를 유지합니다.</p>
-  </details>
 
-  <ul id="status"></ul>
 
   <div id="verdict" class="verdict hidden"></div>
   <div id="summary" class="sum hidden"></div>
+
+  <section id="calcSec" class="hidden">
+    <h2>계산 근거</h2>
+    <div class="scroll"><table id="tbl-calc"><thead><tr><th>단계</th><th>계산식</th><th>금액·값</th><th>근거</th></tr></thead><tbody></tbody></table></div>
+    <p><button id="copyBtn" type="button" class="ghost">요약 복사</button> <span id="copyMsg" class="note"></span></p>
+  </section>
 
   <section id="evalSec" class="hidden">
     <h2>평가 입력</h2>
@@ -156,17 +156,7 @@ pre{overflow-x:auto;font-size:12px;background:var(--bg);padding:10px;border-radi
     </fieldset>
   </section>
 
-  <section id="nedSec" class="hidden">
-    <h2>브이월드 상세 자료 (새 탭으로 열림)</h2>
-    <p class="note">토지 면적·지목·용도지역, 연도별 공시지가, 주택가격은 브이월드 국가중점 API에서 가져옵니다. 이 자료는 페이지 안으로 직접 불러올 수 없어 새 탭으로 엽니다. 연 결과에서 값을 확인해 위 입력칸에 넣으세요.</p>
-    <ul id="nedLinks"></ul>
-  </section>
 
-  <section id="calcSec" class="hidden">
-    <h2>계산 근거</h2>
-    <div class="scroll"><table id="tbl-calc"><thead><tr><th>단계</th><th>계산식</th><th>금액·값</th><th>근거</th></tr></thead><tbody></tbody></table></div>
-    <p><button id="copyBtn" type="button" class="ghost">요약 복사</button> <span id="copyMsg" class="note"></span></p>
-  </section>
 
   <section id="rtSec" class="hidden">
     <h2>실거래가 (국토교통부)</h2>
@@ -184,6 +174,35 @@ pre{overflow-x:auto;font-size:12px;background:var(--bg);padding:10px;border-radi
     <h2>건축물대장 세부</h2>
     <div id="detailOut"></div>
   </section>
+
+  <section class="settings">
+    <h2>설정·기타</h2>
+  <details id="nedSec" class="hidden"><summary>브이월드 원자료 보기 (새 탭)</summary>
+    
+    <p class="note">토지 면적·지목·용도지역, 연도별 공시지가, 주택가격은 브이월드 국가중점 API에서 가져옵니다. 이 자료는 페이지 안으로 직접 불러올 수 없어 새 탭으로 엽니다. 연 결과에서 값을 확인해 위 입력칸에 넣으세요.</p>
+    <ul id="nedLinks"></ul>
+  </details>
+  <details id="manualBox">
+    <summary>주소 변환이 안 될 때: 직접 입력</summary>
+    <div class="grid g-man" style="margin-top:10px">
+      <div><label for="bjd">법정동코드 10자리</label><input id="bjd" inputmode="numeric" placeholder="2827510600"></div>
+      <div><label for="san">산 여부</label><input id="san" placeholder="비우면 일반, 산이면 1"></div>
+      <div><label for="bun">본번</label><input id="bun" inputmode="numeric" placeholder="617"></div>
+      <div><label for="ji">부번</label><input id="ji" inputmode="numeric" placeholder="3"></div>
+      <button id="goManual" type="button" class="ghost">이 값으로 조회</button>
+    </div>
+  </details>
+  <details id="keyBox">
+    <summary id="keyState">인증키 설정</summary>
+    <div class="grid g-keys" style="margin-top:10px">
+      <div><label for="kData">공공데이터포털 일반 인증키</label><input id="kData" type="password" autocomplete="off" placeholder="붙여넣기"></div>
+      <div><label for="kVw">브이월드 인증키</label><input id="kVw" type="password" autocomplete="off" placeholder="붙여넣기"></div>
+      <button id="saveKeys" type="button">저장</button>
+    </div>
+    <p class="note">저장한 키는 다시 표시되지 않습니다. 빈 칸으로 저장하면 기존 키를 유지합니다.</p>
+  </details>
+    <details id="logBox"><summary>조회 로그 (기술 정보)</summary><ul id="status"></ul></details>
+  </section>
 </div>
 
 <script>
@@ -199,11 +218,12 @@ const digits=s=>String(s??'').replace(/[^0-9]/g,'');
 const fmtDay=s=>/^\d{8}$/.test(s||'')?s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6):(s||'-');
 const S={};
 
-function showKeyState(){$('keyState').textContent='인증키 설정 — 공공데이터포털: '+(keyData()?'저장됨':'없음')+' / 브이월드: '+(keyVw()?'저장됨':'없음');if(!keyData())$('keyBox').open=true}
+function showKeyState(){const miss=[!keyData()&&'공공데이터포털',!keyVw()&&'브이월드'].filter(Boolean);const ka=$('keyAlert');if(miss.length){ka.classList.remove('hidden');ka.innerHTML='<h3>인증키가 없습니다: '+miss.join(', ')+'</h3>이 브라우저에 키를 한 번 저장해야 조회됩니다.<button type="button" id="keyGo">키 저장하러 가기</button>';$('keyGo').onclick=()=>{$('keyBox').open=true;$('keyBox').scrollIntoView({behavior:'smooth'});$('kData').focus()}}else{ka.classList.add('hidden')}$('keyState').textContent='인증키 설정 — 공공데이터포털: '+(keyData()?'저장됨':'없음')+' / 브이월드: '+(keyVw()?'저장됨':'없음');if(!keyData())$('keyBox').open=true}
 $('saveKeys').addEventListener('click',()=>{const a=$('kData').value.trim(),b=$('kVw').value.trim();if(a)store.set('tl_kData',a);if(b)store.set('tl_kVw',b);$('kData').value='';$('kVw').value='';showKeyState();log('인증키를 이 브라우저에 저장했습니다.','ok')});
 showKeyState();
 $('baseDate').value=new Date().toISOString().slice(0,10);
 function log(msg,cls){const li=document.createElement('li');li.textContent=msg;if(cls)li.className=cls;$('status').appendChild(li)}
+function prog(msg,cls){const p=$('prog');p.textContent=msg;p.className='prog'+(cls?' '+cls:'')}
 
 function jsonp(url){return new Promise((res,rej)=>{const cb='vw'+Date.now()+Math.floor(Math.random()*1e6);const s=document.createElement('script');const t=setTimeout(()=>{done();rej(new Error('응답 시간 초과'))},12000);function done(){clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}s.remove()}window[cb]=d=>{done();res(d)};s.onerror=()=>{done();rej(new Error('응답 없음(키·도메인 확인)'))};s.src=url+'&callback='+cb;document.body.appendChild(s)})}
 const vwBase=()=>'&key='+encodeURIComponent(keyVw())+'&domain='+encodeURIComponent(location.origin);
@@ -487,9 +507,21 @@ function calc(){
     concl=bldSup;conclLabel='건물분 공급가액 (부가세 과세표준)';conclNote='계약서에 토지·건물 가액이 구분 기재되어 있고 기준시가 비율과 30% 이상 차이나면 안분 대상이 될 수 있습니다(부가세법 §29⑨2). 일괄고시 상가의 안분 방식은 해석을 확인하세요.';
   }
   $('tbl-calc').tBodies[0].innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="n">'+r[2]+'</td><td class="note">'+esc(r[3])+'</td></tr>').join('');
-  let miss=[];if(concl==null){if(NL.yes&&!np)miss.push('홈택스 국세청 고시 단가');if(kind==='split'&&ls==null)miss.push('대지권 면적(등기부)');if(kind==='land'&&ls==null)miss.push('토지 면적(토지특성 링크)');if(kind==='house'&&!hp)miss.push('주택 공시가격');if(lpv==null&&kind!=='notice'&&kind!=='house')miss.push('공시지가');if(pu==='vat'&&!num($('supply').value))miss.push('일괄 공급가액')}
-  const incomplete=concl==null;
-  $('verdict').innerHTML='<b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+(incomplete?'미완성':won(concl))+'</div><p class="note">'+(incomplete?'필요한 값: '+esc(miss.join(', ')||'입력값 확인')+'. ':'')+esc(conclNote)+'</p>'+((NL.yes&&!np&&!incomplete)?'<p class="warn">일괄고시 대상일 가능성이 높습니다. 홈택스 고시 단가를 넣기 전까지 이 금액은 참고용입니다.</p>':'');
+  const miss=[];const need=(k,txt,act)=>miss.push({k,txt,act});
+  if(concl==null||(NL.yes&&!np&&$('kind').value==='auto')){
+    if(NL.yes&&!np&&$('kind').value==='auto')need('nPrice','홈택스 오피스텔·상업용 건물 고시 단가 (㎡당)','hometax');
+    if(concl==null){if(kind==='split'&&ls==null)need('landShare','대지권 면적 (등기부등본)','');if(kind==='land'&&ls==null)need('landShare','토지 면적 (토지대장)','');
+      if(kind==='house'&&!hp)need('hPrice','주택 공시가격 (부동산공시가격알리미)','');if(lpv==null&&kind!=='notice'&&kind!=='house')need('lp','개별공시지가','');
+      if(kind==='split'&&f.some(v=>v==null))need('bStr','건물 지수 (구조·용도·위치·잔가율)','');if(pu==='vat'&&!num($('supply').value))need('supply','토지·건물 일괄 공급가액','')}}
+  const incomplete=concl==null||miss.some(m=>m.k==='nPrice');
+  const kindTxt={notice:'국세청 일괄고시',house:'주택 공시가격',land:'토지',split:'토지+건물'}[kind]||'';
+  const meta=esc($('purpose').selectedOptions[0].text)+' · 평가기준일 '+esc(base)+' · '+esc((S.title&&S.title.bldNm)||S.label||'')+(S.ho?' '+esc(S.ho)+'호':'')+' · '+kindTxt;
+  const btn=m=>m.act==='hometax'?'<a class="btn" href="https://hometax.go.kr/websquare/websquare.html?w2xPath=/ui/pp/index_pp.xml&tmIdx=47&tm2lIdx=4712090000&tm3lIdx=4712090300" target="_blank" rel="noopener">홈택스 열기</a><button type="button" data-go="'+m.k+'">입력칸</button>':'<button type="button" data-go="'+m.k+'">입력칸</button>';
+  const box=incomplete&&miss.length?'<div class="alert" id="missingBox"><h3>정답을 내려면 아래 값이 필요합니다</h3><ul>'+miss.map(m=>'<li><b>'+esc(m.txt)+'</b>'+btn(m)+'</li>').join('')+'</ul></div>':'';
+  const caution=!incomplete&&NL.yes&&!np?'<div class="alert caution"><h3>일괄고시 대상일 가능성</h3>홈택스 고시 단가를 넣기 전까지 이 금액은 참고용입니다.</div>':'';
+  const v=$('verdict');v.className='verdict '+(incomplete?'todo':'done');
+  v.innerHTML='<div class="meta">'+meta+'</div><b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+(incomplete?'미완성':won(concl))+'</div>'+box+caution+'<p class="note">'+esc(conclNote)+'</p>';
+  v.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const el=$(b.dataset.go);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus()}}));
   S.text=rows.map(r=>r.map(c=>String(c).replace(/<[^>]+>/g,'')).join(' | ')).join('\n')+'\n결론: '+conclLabel+' '+won(concl);
 }
 
@@ -501,7 +533,7 @@ $('bUseSel').addEventListener('change',()=>{$('bUseSel').dataset.manual='1';auto
 ['lp','baseDate','purpose'].forEach(id=>$(id).addEventListener('change',()=>{autoIdx();calc()}));
 $('lp').addEventListener('input',()=>{autoIdx();calc()});
 $('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(S.text||'');$('copyMsg').textContent='복사했습니다.'}catch(e){$('copyMsg').textContent='복사가 막혔습니다. 표를 직접 선택해 복사하세요.'}});
-async function start(fn){$('status').innerHTML='';$('go').disabled=true;try{await fn()}catch(e){log(e.message,'warn')}finally{$('go').disabled=false}}
+async function start(fn){$('status').innerHTML='';$('go').disabled=true;prog('조회 중입니다… (10~20초)');try{await fn();prog('조회 완료')}catch(e){log(e.message,'warn');prog('조회 실패: '+e.message,'warn')}finally{$('go').disabled=false}}
 $('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(!q){log('주소를 입력하세요.','warn');return}start(async()=>{const{pnu,label}=await resolvePnu(q);await run(pnu,label)})});
 $('goManual').addEventListener('click',()=>start(async()=>{const b=digits($('bjd').value);if(b.length!==10)throw new Error('법정동코드는 10자리입니다.');
   const pnu=b+($('san').value.trim()?'2':'1')+digits($('bun').value).padStart(4,'0')+digits($('ji').value||'0').padStart(4,'0');await run(pnu,'직접 입력 '+b+' '+$('bun').value+'-'+($('ji').value||'0'))}));
