@@ -324,7 +324,7 @@ async function run(pnu,label){
   if(lc.lndcgrCodeNm)S.jimok=lc.lndcgrCodeNm;
   if(!r.title.length&&lc.lndpclAr)$('landShare').value=lc.lndpclAr;
   let hp='',hpNote='';const dg=x=>digits(x);
-  if((r.apt||[]).length){const m=r.apt.filter(a=>dg(a.hoNm)===dg(ho)&&(!dong||!dg(a.dongNm)||dg(a.dongNm)===dg(dong)));const a0=m[0];if(a0){hp=a0.pblntfPc||a0.housePc||'';hpNote='공동주택가격 '+(a0.stdrYear||'')+' '+(a0.dongNm||'')+' '+(a0.hoNm||'')}}
+  if((r.apt||[]).length){const m=r.apt.filter(a=>dg(a.hoNm)===dg(ho)&&(!dong||!dg(a.dongNm)||dg(a.dongNm)===dg(dong)));const a0=m[0];S.aptRow=a0||null;if(a0){hp=a0.pblntfPc||a0.housePc||'';hpNote='공동주택가격 '+(a0.stdrYear||'')+' '+(a0.dongNm||'')+' '+(a0.hoNm||'')}}
   if(!hp&&(r.house||[]).length){const h0=r.house[0];hp=h0.housePc||h0.pblntfPc||'';hpNote='개별주택가격 '+(h0.stdrYear||'')}
   $('hPrice').value=hp;S.hpNote=hpNote;
   const sum=[['건물명',t.bldNm||'-'],['주용도',S.use||'-'],['구조',S.strct||'-'],['사용승인일',fmtDay(t.useAprDay)],['연면적㎡',t.totArea?fmt(+t.totArea):'-'],['호수',t.hoCnt||'-'],
@@ -335,7 +335,7 @@ async function run(pnu,label){
     +'<h2 style="font-size:17px">전유·공용면적'+(ho?' ('+esc(ho)+'호)':' (전체)')+'</h2>'+table(ex.slice(0,300),['dongNm','hoNm','flrGbCdNm','flrNo','flrNoNm','exposPubuseGbCdNm','mainPurpsCdNm','etcPurps','strctCdNm','area'],'tbl-expos')
     +'<h2 style="font-size:17px">개별공시지가 (브이월드 연속지적도)</h2>'+table(r.land,['addr','jibun','gosi_year','gosi_month','jiga'],'tbl-land')
     +'<p class="note">연속지적도 공시지가는 갱신이 늦을 수 있습니다. 평가기준일 현재 고시된 값은 부동산공시가격알리미에서 확인해 위 "적용 개별공시지가"에 넣으세요.</p>'
-    +raw('표제부',r.title)+raw('전유공용(필터 후)',ex);
+    +raw('표제부',r.title)+raw('전유공용(필터 후)',ex)+(S.aptRow?raw('공동주택가격',[S.aptRow]):'');
   const u=S.use+' '+S.etcUse;
   $('rtType').value=!r.title.length?'land':/아파트/.test(u)?'apt':/오피스텔/.test(u)?'offi':/다세대|연립/.test(u)?'rh':/단독|다가구|다중주택/.test(u)?'sh':'nrg';
   const [a,b]=rangeFor($('purpose').value,$('baseDate').value);$('rtFrom').value=a;$('rtTo').value=b;
