@@ -108,6 +108,7 @@ pre{overflow-x:auto;font-size:12px;background:var(--bg);padding:10px;border-radi
         <div><label for="nDate">고시일자</label><input id="nDate" placeholder="예: 2026.01.01"></div>
         <div><label for="hPrice">주택 공시가격 (원)</label><input id="hPrice" inputmode="numeric" placeholder="주택일 때"></div>
       </div>
+      <p class="note" id="hometaxHelp">오피스텔·상업용 건물 고시 단가는 홈택스에서만 조회됩니다 → <a href="https://hometax.go.kr/websquare/websquare.html?w2xPath=/ui/pp/index_pp.xml&tmIdx=47&tm2lIdx=4712090000&tm3lIdx=4712090300" target="_blank" rel="noopener">홈택스 오피스텔 및 상업용 건물 기준시가 조회 열기</a> (법정동주소 검색 → 번지 입력 → 건물명 클릭 → 동·층·호 선택 → 검색 → 해당 연도 "단위면적당 기준시가"를 위 칸에 입력)</p>
     </fieldset>
     <fieldset><legend>면적·토지</legend>
       <div class="grid g-4">
@@ -224,12 +225,9 @@ async function resolvePnu(q){
   throw new Error('지번(PNU) 변환 실패');
 }
 function jsonpCb(url,cbParam){return new Promise((res,rej)=>{const cb='vw'+Date.now()+Math.floor(Math.random()*1e6);const s=document.createElement('script');const t=setTimeout(()=>{done();rej(new Error('응답 시간 초과'))},10000);function done(){clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}s.remove()}window[cb]=d=>{done();res(d)};s.onerror=()=>{done();rej(new Error('응답 없음'))};s.src=url+cbParam(cb);document.body.appendChild(s)})}
-async function nedTest(pnu){const y=($('baseDate').value||'').slice(0,4);const out={};
-  try{const d=await jsonpCb('https://api.vworld.kr/ned/wfs/getIndvdLandPriceWFS?typename=dt_d150&pnu='+pnu+'&maxFeatures=10&resultType=results&srsName=EPSG:4326&output=text/javascript'+vwBase(),cb=>'&format_options=callback:'+cb);out.wfs=JSON.stringify(d).slice(0,400)}catch(e){out.wfs='ERR '+e.message}
-  try{const d=await jsonpCb('https://api.vworld.kr/ned/data/getLandCharacteristics?stdrYear='+y+'&pnu='+pnu+'&format=json&numOfRows=10&pageNo=1'+vwBase(),cb=>'&callback='+cb);out.dataCb=JSON.stringify(d).slice(0,300)}catch(e){out.dataCb='ERR '+e.message}
-  try{const r=await fetch('https://api.vworld.kr/ned/data/getLandCharacteristics?stdrYear='+y+'&pnu='+pnu+'&format=json&numOfRows=10&pageNo=1'+vwBase());out.fetch='OK '+(await r.text()).slice(0,200)}catch(e){out.fetch='ERR '+e.message}
-  document.body.dataset.nedtest=JSON.stringify(out);return out}
-window.__nedTest=()=>S.pnu?nedTest(S.pnu):'조회 먼저';
+async function ned(op,params){const d=await jsonpCb('https://api.vworld.kr/ned/data/'+op+'?format=json&numOfRows=1000&pageNo=1'+params+vwBase(),cb=>'&callback='+cb);
+  const box=d&&Object.values(d).find(v=>v&&typeof v==='object'&&'field' in v);if(!box)return [];const f=box.field;return f?(Array.isArray(f)?f:[f]):[]}
+async function nedYears(op,pnu,extra,year){for(const y of [year,year-1]){const f=await ned(op,'&pnu='+pnu+'&stdrYear='+y+(extra||''));if(f.length)return f}return []}
 async function landPrice(pnu){
   const d=await jsonp('https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&format=json&errorformat=json&geometry=false&size=10&attrFilter=pnu:=:'+pnu+vwBase());
   const r=d&&d.response;if(!r)throw new Error('브이월드 응답 형식 이상');
@@ -281,7 +279,11 @@ async function run(pnu,label){
   const dong=$('dong').value.trim(),ho=$('ho').value.trim();
   $('bUseSel').dataset.manual='';Object.assign(S,{pnu,label,p,dong,ho,umd:(label.match(/(\S+(동|리|가))\s+(산\s*)?\d/)||[])[1]||''});
   log('필지: '+label+' / PNU '+pnu,'ok');
-  const tasks={recap:bldApi('getBrRecapTitleInfo',p),title:bldApi('getBrTitleInfo',p),expos:bldApi('getBrExposPubuseAreaInfo',p),land:keyVw()?landPrice(pnu):Promise.reject(new Error('브이월드 키 없음'))};
+  const by=+($('baseDate').value||'').slice(0,4)||new Date().getFullYear();
+  const tasks={recap:bldApi('getBrRecapTitleInfo',p),title:bldApi('getBrTitleInfo',p),expos:bldApi('getBrExposPubuseAreaInfo',p),land:keyVw()?landPrice(pnu):Promise.reject(new Error('브이월드 키 없음')),
+    landChar:keyVw()?nedYears('getLandCharacteristics',pnu,'',by):Promise.reject(new Error('브이월드 키 없음')),
+    apt:keyVw()&&ho?nedYears('getApartHousingPriceAttr',pnu,'',by):Promise.resolve([]),
+    house:keyVw()&&!ho?nedYears('getIndvdHousingPriceAttr',pnu,'',by):Promise.resolve([])};
   const r={};
   for(const [k,pr] of Object.entries(tasks)){try{r[k]=await pr;log(k+': '+r[k].length+'건',r[k].length?'ok':'')}catch(e){r[k]=[];log(k+': '+e.message,'warn')}}
   let ex=r.expos;if(ho)ex=ex.filter(x=>digits(x.hoNm)===digits(ho)&&(!dong||digits(x.dongNm)===digits(dong)||!digits(x.dongNm)));
@@ -291,9 +293,16 @@ async function run(pnu,label){
   const lp=r.land[0]||{};S.jimok=((lp.jibun||'').trim().match(/([가-힣]+)$/)||['',''])[1];
   Object.assign(S,{title:t,own,pub,sOwn,sPub,ex,land:r.land,use:(own[0]&&own[0].mainPurpsCdNm)||t.mainPurpsCdNm||'',etcUse:(own[0]&&own[0].etcPurps)||t.etcPurps||'',strct:(own[0]&&own[0].strctCdNm)||t.strctCdNm||''});
   $('area').value=ho?Math.round((sOwn+sPub)*1e4)/1e4:'';
-  $('lp').value=lp.jiga||'';$('lpYear').value=lp.gosi_year||'';
+  const lcs=(r.landChar||[]).slice().sort((a,b)=>String(b.lastUpdtDt||'').localeCompare(String(a.lastUpdtDt||'')));const lc=lcs[0]||{};S.lc=lc;
+  if(lc.pblntfPclnd){$('lp').value=lc.pblntfPclnd;$('lpYear').value=lc.stdrYear||''}else{$('lp').value=lp.jiga||'';$('lpYear').value=lp.gosi_year||''}
+  if(lc.lndcgrCodeNm)S.jimok=lc.lndcgrCodeNm;
+  if(!r.title.length&&lc.lndpclAr)$('landShare').value=lc.lndpclAr;
+  let hp='',hpNote='';const dg=x=>digits(x);
+  if((r.apt||[]).length){const m=r.apt.filter(a=>dg(a.hoNm)===dg(ho)&&(!dong||!dg(a.dongNm)||dg(a.dongNm)===dg(dong)));const a0=m[0];if(a0){hp=a0.pblntfPc||a0.housePc||'';hpNote='공동주택가격 '+(a0.stdrYear||'')+' '+(a0.dongNm||'')+' '+(a0.hoNm||'')}}
+  if(!hp&&(r.house||[]).length){const h0=r.house[0];hp=h0.housePc||h0.pblntfPc||'';hpNote='개별주택가격 '+(h0.stdrYear||'')}
+  $('hPrice').value=hp;S.hpNote=hpNote;
   const sum=[['건물명',t.bldNm||'-'],['주용도',S.use||'-'],['구조',S.strct||'-'],['사용승인일',fmtDay(t.useAprDay)],['연면적㎡',t.totArea?fmt(+t.totArea):'-'],['호수',t.hoCnt||'-'],
-    ['전유면적㎡',ho?fmt(sOwn):'호 미입력'],['공용면적㎡',ho?fmt(sPub):'호 미입력'],['대지면적㎡',t.platArea?fmt(+t.platArea):'-'],['지목',S.jimok||'-'],['개별공시지가 원/㎡',lp.jiga?(+lp.jiga).toLocaleString('ko-KR')+' ('+(lp.gosi_year||'?')+')':'-']];
+    ['전유면적㎡',ho?fmt(sOwn):'호 미입력'],['공용면적㎡',ho?fmt(sPub):'호 미입력'],['대지면적㎡',t.platArea?fmt(+t.platArea):'-'],['지목',S.jimok||'-'],['필지 면적㎡',lc.lndpclAr?fmt(+lc.lndpclAr):'-'],['용도지역',lc.prposArea1Nm||'-'],['개별공시지가 원/㎡',$('lp').value?(+$('lp').value).toLocaleString('ko-KR')+' ('+($('lpYear').value||'?')+')':'-'],['주택 공시가격',hp?(+hp).toLocaleString('ko-KR')+'원':'-']];
   $('summary').innerHTML=sum.map(([a,b])=>'<div><b>'+esc(a)+'</b><span>'+esc(b)+'</span></div>').join('');
   $('detailOut').innerHTML='<h2 style="font-size:17px">표제부</h2>'+table(r.title,['bldNm','dongNm','mainPurpsCdNm','etcPurps','strctCdNm','grndFlrCnt','ugrndFlrCnt','platArea','archArea','totArea','useAprDay','pmsDay','hhldCnt','hoCnt','regstrKindCdNm'],'tbl-title')
     +'<h2 style="font-size:17px">총괄표제부</h2>'+table(r.recap,['bldNm','mainPurpsCdNm','platArea','totArea','bcRat','vlRat','useAprDay','hhldCnt','hoCnt'],'tbl-recap')
@@ -409,6 +418,8 @@ function calc(){
   add('평가기준일·목적',esc(base),esc($('purpose').selectedOptions[0].text),'');
   if(NL.yes&&!np&&$('kind').value==='auto')add('⚠ 일괄고시 대상 가능성','<b>'+esc(NL.why)+'</b>','홈택스 고시 단가 필요','소득세법 시행령 §164⑩ / 상증법 시행령 §50③. 고시 대상이면 아래 토지+건물 계산은 참고용');
   const lpy=num($('lpYear').value),by=+(base||'').slice(0,4);if(lpv!=null&&lpy&&by&&lpy<by)add('⚠ 공시지가 연도','적용 공시지가가 '+lpy+'년 값, 평가기준일은 '+by+'년','확인 필요','토지특성 링크(브이월드)로 평가기준일 현재 고시값 확인');
+  if(S.hpNote&&kind==='house')add('주택 공시가격 출처',esc(S.hpNote),'','브이월드 국가중점(부동산 가격공시)');
+  if(S.lc&&S.lc.pblntfPclnd)add('공시지가 출처','토지특성 '+esc(S.lc.stdrYear||'')+'년 / 필지 '+fmt(+S.lc.lndpclAr||0)+'㎡ / '+esc(S.lc.lndcgrCodeNm||'')+' / '+esc(S.lc.prposArea1Nm||''),'','브이월드 국가중점(토지특성정보)');
   if(kind==='notice'){
     std=np&&area?np*area:null;
     add('기준시가 구분','상업용·오피스텔 국세청 일괄고시','고시일자 '+esc($('nDate').value||'-'),'상증법 §61①3 / 소득세법 §99①1다 / 소득세법 시행령 §164⑩');
