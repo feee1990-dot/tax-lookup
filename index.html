@@ -260,7 +260,7 @@ function rangeFor(purpose,base){const d=new Date(base);const now=ymOf(new Date()
   if(purpose==='gift'){a=addMonths(d,-6);b=addMonths(d,3)}else if(purpose==='inh'){a=addMonths(d,-6);b=addMonths(d,6)}else{a=addMonths(d,-12);b=addMonths(d,0)}
   let to=ymOf(b);if(+to>+now)to=now;return [ymOf(a),to]}
 
-const L={platPlc:'대지위치',bldNm:'건물명',dongNm:'동',hoNm:'호',flrNoNm:'층',exposPubuseGbCdNm:'전유/공용',mainPurpsCdNm:'주용도',etcPurps:'기타용도',strctCdNm:'구조',etcStrct:'기타구조',grndFlrCnt:'지상층수',ugrndFlrCnt:'지하층수',platArea:'대지면적㎡',archArea:'건축면적㎡',totArea:'연면적㎡',bcRat:'건폐율%',vlRat:'용적률%',useAprDay:'사용승인일',pmsDay:'허가일',hhldCnt:'세대수',hoCnt:'호수',regstrKindCdNm:'대장종류',area:'면적㎡'};
+const L={platPlc:'대지위치',bldNm:'건물명',dongNm:'동',hoNm:'호',flrNoNm:'구분',flrGbCdNm:'지상/지하',flrNo:'층',exposPubuseGbCdNm:'전유/공용',mainPurpsCdNm:'주용도',etcPurps:'기타용도',strctCdNm:'구조',etcStrct:'기타구조',grndFlrCnt:'지상층수',ugrndFlrCnt:'지하층수',platArea:'대지면적㎡',archArea:'건축면적㎡',totArea:'연면적㎡',bcRat:'건폐율%',vlRat:'용적률%',useAprDay:'사용승인일',pmsDay:'허가일',hhldCnt:'세대수',hoCnt:'호수',regstrKindCdNm:'대장종류',area:'면적㎡'};
 function table(rows,cols,id,hiFn){
   if(!rows.length)return '<p class="note" id="'+id+'">결과 없음</p>';
   cols=cols.filter(c=>rows.some(r=>r[c]!==undefined&&r[c]!==''));
@@ -290,7 +290,7 @@ async function run(pnu,label){
   $('summary').innerHTML=sum.map(([a,b])=>'<div><b>'+esc(a)+'</b><span>'+esc(b)+'</span></div>').join('');
   $('detailOut').innerHTML='<h2 style="font-size:17px">표제부</h2>'+table(r.title,['bldNm','dongNm','mainPurpsCdNm','etcPurps','strctCdNm','grndFlrCnt','ugrndFlrCnt','platArea','archArea','totArea','useAprDay','pmsDay','hhldCnt','hoCnt','regstrKindCdNm'],'tbl-title')
     +'<h2 style="font-size:17px">총괄표제부</h2>'+table(r.recap,['bldNm','mainPurpsCdNm','platArea','totArea','bcRat','vlRat','useAprDay','hhldCnt','hoCnt'],'tbl-recap')
-    +'<h2 style="font-size:17px">전유·공용면적'+(ho?' ('+esc(ho)+'호)':' (전체)')+'</h2>'+table(ex.slice(0,300),['dongNm','hoNm','flrNoNm','exposPubuseGbCdNm','mainPurpsCdNm','etcPurps','strctCdNm','area'],'tbl-expos')
+    +'<h2 style="font-size:17px">전유·공용면적'+(ho?' ('+esc(ho)+'호)':' (전체)')+'</h2>'+table(ex.slice(0,300),['dongNm','hoNm','flrGbCdNm','flrNo','flrNoNm','exposPubuseGbCdNm','mainPurpsCdNm','etcPurps','strctCdNm','area'],'tbl-expos')
     +'<h2 style="font-size:17px">개별공시지가 (브이월드 연속지적도)</h2>'+table(r.land,['addr','jibun','gosi_year','gosi_month','jiga'],'tbl-land')
     +'<p class="note">연속지적도 공시지가는 갱신이 늦을 수 있습니다. 평가기준일 현재 고시된 값은 부동산공시가격알리미에서 확인해 위 "적용 개별공시지가"에 넣으세요.</p>'
     +raw('표제부',r.title)+raw('전유공용(필터 후)',ex);
@@ -358,7 +358,7 @@ function adjAuto(){
     const g=isApt?f:Math.max(f,a);if(fl||ta){prod*=g/100;notes.push('Ⅱ최고층수 '+fl+'층('+f+')'+(isApt?'':'·연면적 '+fmt(ta)+'㎡('+a+')')+' 중 높은 값 '+g)}}
   if(/아파트|다세대|연립/.test(u)&&S.sOwn){const g=S.sOwn>=215?140:S.sOwn>=149?120:100;if(g!==100){prod*=g/100;notes.push('Ⅲ공동주택 전용 '+fmt(S.sOwn)+'㎡ '+g)}}
   else if(/단독|다가구|다중주택/.test(u)&&+t.totArea){const ta=+t.totArea;const g=ta>=331?140:ta>=264?120:100;if(g!==100){prod*=g/100;notes.push('Ⅲ단독 연면적 '+g)}}
-  if(!isRes&&S.ho){const fn=floorNum(S.own&&S.own[0]&&S.own[0].flrNoNm),top=+t.grndFlrCnt||99;let g=null;
+  if(!isRes&&S.ho){const o0=S.own&&S.own[0]||{};const fn=o0.flrNo!=null&&o0.flrNo!==''?(/지하/.test(o0.flrGbCdNm||'')?-Math.abs(+o0.flrNo):+o0.flrNo):floorNum(o0.flrNoNm),top=+t.grndFlrCnt||99;let g=null;
     if(fn===1)g=120;else if(fn===2)g=105;else if(fn===-1&&top<=5)g=80;else if(fn!=null&&fn<=-2&&top<=5)g=70;
     if(g){prod*=g/100;notes.push('Ⅳ상가 '+(fn<0?'지하'+(-fn):fn)+'층 '+g)}}
   return {v:Math.round(prod*1e6)/1e6,notes}}
@@ -376,15 +376,23 @@ function autoIdx(){
   const t=S.title||{};const built=+(String(t.useAprDay||t.pmsDay||'').slice(0,4))||null;const base=+($('baseDate').value||'').slice(0,4)||new Date().getFullYear();
   if(built){const g=resGroup(S.strct||'');const r=Math.max(0.1,1-RES_RATE[g]*Math.max(0,base-built));$('bRes').value=Math.round(r*1e4)/1e4;notes.push('잔가율 '+g+'그룹(연 '+RES_RATE[g]+') '+built+'년 신축·'+base+'년 기준 '+(Math.round(r*1e4)/1e4));M('잔가율','사용승인 '+fmtDay(t.useAprDay||t.pmsDay)+' / '+(S.strct||'-'),g+'그룹 연 '+RES_RATE[g]+' → '+(Math.round(r*1e4)/1e4),stType,stType==='일치'?'':'구조 매칭이 유사이므로 그룹도 확인')}
   else notes.push('잔가율: 사용승인일 없음, 직접 입력');
-  const pu=$('purpose').value;if(pu==='gift'||pu==='inh'){const a=adjAuto();$('bAdj').value=a.v;notes.push('조정률 '+a.v+(a.notes.length?' ('+a.notes.join(', ')+')':' (해당 항목 없음)'));M('조정률','대장: 지상 '+(t.grndFlrCnt||'-')+'층, 연면적 '+(t.totArea||'-')+'㎡, 지붕 '+((t.roofCdNm||t.etcRoof)||'-')+(S.own&&S.own[0]?', 해당 호 '+S.own[0].flrNoNm:''),a.notes.join(', ')||'해당 없음 → 1.00','일치','Ⅴ개축·Ⅵ무벽·Ⅶ하자는 대장에 없어 미반영'+(a.notes.length>1?'. 서로 다른 구분은 곱하여 적용(국세청 해설 적용요령)':''))}else{$('bAdj').value=1;notes.push('조정률: 양도·부가세는 미적용(고시 §5②)')}
+  const pu=$('purpose').value;if(pu==='gift'||pu==='inh'){const a=adjAuto();$('bAdj').value=a.v;notes.push('조정률 '+a.v+(a.notes.length?' ('+a.notes.join(', ')+')':' (해당 항목 없음)'));M('조정률','지상 '+(t.grndFlrCnt||'-')+'층, 연면적 '+(t.totArea||'-')+'㎡, 지붕 '+((t.roofCdNm||t.etcRoof)||'-')+(S.own&&S.own[0]?', 해당 호 '+(S.own[0].flrGbCdNm||'')+' '+(S.own[0].flrNo??'')+'층':''),a.notes.join(', ')||'해당 없음 → 1.00','일치','Ⅴ개축·Ⅵ무벽·Ⅶ하자는 대장에 없어 미반영'+(a.notes.length>1?'. 서로 다른 구분은 곱하여 적용(국세청 해설 적용요령)':''))}else{$('bAdj').value=1;notes.push('조정률: 양도·부가세는 미적용(고시 §5②)')}
   $('idxNote').textContent='자동 산정: '+notes.join(' / ');
 }
 
+function noticeLikely(){
+  const t=S.title||{},u=(S.use||'')+' '+(S.etcUse||'');const addr=(t.platPlc||S.label||'');
+  const metro=/^(서울|인천|경기|부산|대구|광주|대전|울산|세종)/.test(addr.trim());
+  if(/오피스텔/.test(u))return {yes:true,why:'오피스텔(전국 고시대상)'};
+  const res=/아파트|단독|다가구|다세대|연립|다중주택|기숙사/.test(u);
+  const big=(+t.totArea||0)>=3000||(+t.hoCnt||0)>=100;const coll=S.own&&S.own.length>0;
+  if(!res&&metro&&big&&coll)return {yes:true,why:'수도권·광역시·세종 소재 구분소유 상업용 건물, 연면적 '+fmt(+t.totArea||0)+'㎡ / '+(t.hoCnt||'-')+'호 (3,000㎡ 또는 100호 이상)'};
+  return {yes:false,why:''}}
 function calc(){
   if(!S.p)return;
   const pu=$('purpose').value,base=$('baseDate').value;const rows=[];const add=(a,b,c,d)=>rows.push([a,b,c,d]);
   const area=num($('area').value),np=num($('nPrice').value),hp=num($('hPrice').value),lpv=num($('lp').value),ls=num($('landShare').value);
-  let kind=$('kind').value;if(kind==='auto')kind=np?'notice':(hp||/아파트|다세대|연립|단독주택|다가구|다중주택/.test(S.use||''))?'house':(S.title&&S.title.mgmBldrgstPk)?'split':'land';
+  const NL=noticeLikely();let kind=$('kind').value;if(kind==='auto')kind=np?'notice':(hp||/아파트|다세대|연립|단독주택|다가구|다중주택/.test(S.use||''))?'house':(S.title&&S.title.mgmBldrgstPk)?'split':'land';
   const f=['bBase','bStr','bUse','bLoc','bRes'].map(id=>num($(id).value));const adj=num($('bAdj').value)??1;
   const useAdj=pu==='gift'||pu==='inh';
   const bldOk=f.every(v=>v!=null)&&area;const perM=bldOk?Math.floor(f.reduce((a,v)=>a*v,1)*(useAdj?adj:1)/1000)*1000:null;const bld=bldOk?perM*area:null;
@@ -392,6 +400,8 @@ function calc(){
   let std=null;
   add('대상',esc(S.label)+(S.ho?' '+esc(S.ho)+'호':''),esc(S.use)+' / '+esc(S.strct),'건축물대장(국토교통부 건축HUB)');
   add('평가기준일·목적',esc(base),esc($('purpose').selectedOptions[0].text),'');
+  if(NL.yes&&!np&&$('kind').value==='auto')add('⚠ 일괄고시 대상 가능성','<b>'+esc(NL.why)+'</b>','홈택스 고시 단가 필요','소득세법 시행령 §164⑩ / 상증법 시행령 §50③. 고시 대상이면 아래 토지+건물 계산은 참고용');
+  const lpy=num($('lpYear').value),by=+(base||'').slice(0,4);if(lpv!=null&&lpy&&by&&lpy<by)add('⚠ 공시지가 연도','적용 공시지가가 '+lpy+'년 값, 평가기준일은 '+by+'년','확인 필요','토지특성 링크(브이월드)로 평가기준일 현재 고시값 확인');
   if(kind==='notice'){
     std=np&&area?np*area:null;
     add('기준시가 구분','상업용·오피스텔 국세청 일괄고시','고시일자 '+esc($('nDate').value||'-'),'상증법 §61①3 / 소득세법 §99①1다 / 소득세법 시행령 §164⑩');
@@ -455,7 +465,9 @@ function calc(){
     concl=bldSup;conclLabel='건물분 공급가액 (부가세 과세표준)';conclNote='계약서에 토지·건물 가액이 구분 기재되어 있고 기준시가 비율과 30% 이상 차이나면 안분 대상이 될 수 있습니다(부가세법 §29⑨2). 일괄고시 상가의 안분 방식은 해석을 확인하세요.';
   }
   $('tbl-calc').tBodies[0].innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="n">'+r[2]+'</td><td class="note">'+esc(r[3])+'</td></tr>').join('');
-  $('verdict').innerHTML='<b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+won(concl)+'</div><p class="note">'+esc(conclNote)+'</p>';
+  let miss=[];if(concl==null){if(NL.yes&&!np)miss.push('홈택스 국세청 고시 단가');if(kind==='split'&&ls==null)miss.push('대지권 면적(등기부)');if(kind==='land'&&ls==null)miss.push('토지 면적(토지특성 링크)');if(kind==='house'&&!hp)miss.push('주택 공시가격');if(lpv==null&&kind!=='notice'&&kind!=='house')miss.push('공시지가');if(pu==='vat'&&!num($('supply').value))miss.push('일괄 공급가액')}
+  const incomplete=concl==null;
+  $('verdict').innerHTML='<b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+(incomplete?'미완성':won(concl))+'</div><p class="note">'+(incomplete?'필요한 값: '+esc(miss.join(', ')||'입력값 확인')+'. ':'')+esc(conclNote)+'</p>'+((NL.yes&&!np&&!incomplete)?'<p class="warn">일괄고시 대상일 가능성이 높습니다. 홈택스 고시 단가를 넣기 전까지 이 금액은 참고용입니다.</p>':'');
   S.text=rows.map(r=>r.map(c=>String(c).replace(/<[^>]+>/g,'')).join(' | ')).join('\n')+'\n결론: '+conclLabel+' '+won(concl);
 }
 
