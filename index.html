@@ -227,6 +227,9 @@ async function resolvePnu(q){
 function jsonpCb(url,cbParam){return new Promise((res,rej)=>{const cb='vw'+Date.now()+Math.floor(Math.random()*1e6);const s=document.createElement('script');const t=setTimeout(()=>{done();rej(new Error('응답 시간 초과'))},10000);function done(){clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}s.remove()}window[cb]=d=>{done();res(d)};s.onerror=()=>{done();rej(new Error('응답 없음'))};s.src=url+cbParam(cb);document.body.appendChild(s)})}
 async function ned(op,params){const d=await jsonpCb('https://api.vworld.kr/ned/data/'+op+'?format=json&numOfRows=1000&pageNo=1'+params+vwBase(),cb=>'&callback='+cb);
   const box=d&&Object.values(d).find(v=>v&&typeof v==='object'&&'field' in v);if(!box)return [];const f=box.field;return f?(Array.isArray(f)?f:[f]):[]}
+function unitVariants(dong,ho){const ds=dong?[dong,dong+'동'].filter((v,i,a)=>a.indexOf(v)===i&&!/동동$/.test(v)):[''];const hs=ho?[ho,ho+'호'].filter((v,i,a)=>a.indexOf(v)===i&&!/호호$/.test(v)):[''];
+  const out=[];for(const d of ds)for(const x of hs)out.push((d?'&dongNm='+encodeURIComponent(d):'')+(x?'&hoNm='+encodeURIComponent(x):''));return out}
+async function firstHit(fn,variants){for(const v of variants){try{const r=await fn(v);if(r.length)return r}catch(e){}}return []}
 async function nedYears(op,pnu,extra,year){for(const y of [year,year-1]){const f=await ned(op,'&pnu='+pnu+'&stdrYear='+y+(extra||''));if(f.length)return f}return []}
 async function landPrice(pnu){
   const d=await jsonp('https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&format=json&errorformat=json&geometry=false&size=10&attrFilter=pnu:=:'+pnu+vwBase());
@@ -235,10 +238,10 @@ async function landPrice(pnu){
   const fs=(r.result&&r.result.featureCollection&&r.result.featureCollection.features)||[];return fs.map(f=>f.properties||{});
 }
 const dKey=()=>{const k=keyData();if(!k)throw new Error('공공데이터포털 키가 없습니다.');return k.includes('%')?k:encodeURIComponent(k)};
-async function bldApi(op,p){
+async function bldApi(op,p,extra){
   let all=[],page=1,total=0;
   do{
-    const u='https://apis.data.go.kr/1613000/BldRgstHubService/'+op+'?serviceKey='+dKey()+'&sigunguCd='+p.sgg+'&bjdongCd='+p.bjd+'&platGbCd='+p.plat+'&bun='+p.bun+'&ji='+p.ji+'&_type=json&numOfRows=100&pageNo='+page;
+    const u='https://apis.data.go.kr/1613000/BldRgstHubService/'+op+'?serviceKey='+dKey()+'&sigunguCd='+p.sgg+'&bjdongCd='+p.bjd+'&platGbCd='+p.plat+'&bun='+p.bun+'&ji='+p.ji+'&_type=json&numOfRows=100&pageNo='+page+(extra||'');
     const txt=await (await fetch(u)).text();let j;
     try{j=JSON.parse(txt)}catch(e){throw new Error(op+': 응답 해석 실패')}
     if(j.OpenAPI_ServiceResponse){const h=j.OpenAPI_ServiceResponse.cmmMsgHeader||{};throw new Error(op+': '+(h.errMsg||'')+' '+(h.returnAuthMsg||''))}
@@ -280,9 +283,9 @@ async function run(pnu,label){
   $('bUseSel').dataset.manual='';Object.assign(S,{pnu,label,p,dong,ho,umd:(label.match(/(\S+(동|리|가))\s+(산\s*)?\d/)||[])[1]||''});
   log('필지: '+label+' / PNU '+pnu,'ok');
   const by=+($('baseDate').value||'').slice(0,4)||new Date().getFullYear();
-  const tasks={recap:bldApi('getBrRecapTitleInfo',p),title:bldApi('getBrTitleInfo',p),expos:bldApi('getBrExposPubuseAreaInfo',p),land:keyVw()?landPrice(pnu):Promise.reject(new Error('브이월드 키 없음')),
+  const tasks={recap:bldApi('getBrRecapTitleInfo',p),title:bldApi('getBrTitleInfo',p),expos:ho?firstHit(v=>bldApi('getBrExposPubuseAreaInfo',p,v),unitVariants(dong,ho)).then(x=>x.length?x:bldApi('getBrExposPubuseAreaInfo',p)):bldApi('getBrExposPubuseAreaInfo',p),land:keyVw()?landPrice(pnu):Promise.reject(new Error('브이월드 키 없음')),
     landChar:keyVw()?nedYears('getLandCharacteristics',pnu,'',by):Promise.reject(new Error('브이월드 키 없음')),
-    apt:keyVw()&&ho?nedYears('getApartHousingPriceAttr',pnu,'',by):Promise.resolve([]),
+    apt:keyVw()&&ho?firstHit(v=>nedYears('getApartHousingPriceAttr',pnu,v,by),unitVariants(dong,ho)):Promise.resolve([]),
     house:keyVw()&&!ho?nedYears('getIndvdHousingPriceAttr',pnu,'',by):Promise.resolve([])};
   const r={};
   for(const [k,pr] of Object.entries(tasks)){try{r[k]=await pr;log(k+': '+r[k].length+'건',r[k].length?'ok':'')}catch(e){r[k]=[];log(k+': '+e.message,'warn')}}
@@ -368,7 +371,7 @@ function floorNum(s){s=String(s||'');const m=s.match(/지(?:하)?\s*(\d+)/);if(m
 function adjAuto(){
   const t=S.title||{},u=(S.use||'')+' '+(S.etcUse||''),strIdx=num($('bStr').value),notes=[];let prod=1;
   if(strIdx!=null&&strIdx<1){const r=(t.roofCdNm||'')+' '+(t.etcRoof||'');let g=100;if(/함석|자연석|천막|초가|썬라이트|너와/.test(r))g=60;else if(/패널|칼라|유리|폴리카보|FRP|강판/.test(r))g=80;prod*=g/100;notes.push('Ⅰ지붕('+(r.trim()||'미상')+') '+g)}
-  const isRes=/아파트|단독|다가구|다세대|연립|다중주택|기숙사/.test(u),isApt=/아파트/.test(u);
+  const isRes=/아파트|공동주택|단독|다가구|다세대|연립|다중주택|기숙사/.test(u),isApt=/아파트/.test(u);
   if(!/통나무/.test(S.strct||'')&&(!isRes||isApt)){const fl=+t.grndFlrCnt||0,ta=+t.totArea||0;
     const f=fl<=5?90:fl<=10?100:fl<=15?110:fl<=20?120:130;const a=ta<1000?90:ta<5000?100:ta<10000?110:ta<50000?120:130;
     const g=isApt?f:Math.max(f,a);if(fl||ta){prod*=g/100;notes.push('Ⅱ최고층수 '+fl+'층('+f+')'+(isApt?'':'·연면적 '+fmt(ta)+'㎡('+a+')')+' 중 높은 값 '+g)}}
@@ -400,7 +403,7 @@ function noticeLikely(){
   const t=S.title||{},u=(S.use||'')+' '+(S.etcUse||'');const addr=(t.platPlc||S.label||'');
   const metro=/^(서울|인천|경기|부산|대구|광주|대전|울산|세종)/.test(addr.trim());
   if(/오피스텔/.test(u))return {yes:true,why:'오피스텔(전국 고시대상)'};
-  const res=/아파트|단독|다가구|다세대|연립|다중주택|기숙사/.test(u);
+  const res=/아파트|공동주택|단독|다가구|다세대|연립|다중주택|기숙사/.test(u);
   const big=(+t.totArea||0)>=3000||(+t.hoCnt||0)>=100;const coll=S.own&&S.own.length>0;
   if(!res&&metro&&big&&coll)return {yes:true,why:'수도권·광역시·세종 소재 구분소유 상업용 건물, 연면적 '+fmt(+t.totArea||0)+'㎡ / '+(t.hoCnt||'-')+'호 (3,000㎡ 또는 100호 이상)'};
   return {yes:false,why:''}}
@@ -408,7 +411,7 @@ function calc(){
   if(!S.p)return;
   const pu=$('purpose').value,base=$('baseDate').value;const rows=[];const add=(a,b,c,d)=>rows.push([a,b,c,d]);
   const area=num($('area').value),np=num($('nPrice').value),hp=num($('hPrice').value),lpv=num($('lp').value),ls=num($('landShare').value);
-  const NL=noticeLikely();let kind=$('kind').value;if(kind==='auto')kind=np?'notice':(hp||/아파트|다세대|연립|단독주택|다가구|다중주택/.test(S.use||''))?'house':(S.title&&S.title.mgmBldrgstPk)?'split':'land';
+  const NL=noticeLikely();let kind=$('kind').value;if(kind==='auto')kind=np?'notice':(hp||/아파트|공동주택|다세대|연립|단독주택|다가구|다중주택/.test((S.use||'')+' '+(S.etcUse||'')))?'house':(S.title&&S.title.mgmBldrgstPk)?'split':'land';
   const f=['bBase','bStr','bUse','bLoc','bRes'].map(id=>num($(id).value));const adj=num($('bAdj').value)??1;
   const useAdj=pu==='gift'||pu==='inh';
   const bldOk=f.every(v=>v!=null)&&area;const perM=bldOk?Math.floor(f.reduce((a,v)=>a*v,1)*(useAdj?adj:1)/1000)*1000:null;const bld=bldOk?perM*area:null;
