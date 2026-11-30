@@ -41,7 +41,7 @@ summary{cursor:pointer;font-weight:600}
 .verdict b{display:block;font-size:14px;color:var(--mute);font-weight:400}
 .verdict .big{font-size:clamp(28px,4vw,40px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
 .verdict p{margin:8px 0 0}
-.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}
+.sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}.sum div{box-shadow:0 0 0 .5px var(--line)}
 .sum div{background:var(--bg);padding:12px 14px}
 .sum b{display:block;font-size:13px;color:var(--mute);font-weight:400}
 .sum span{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -510,7 +510,7 @@ function calc(){
   const miss=[];const need=(k,txt,act)=>miss.push({k,txt,act});
   if(concl==null||(NL.yes&&!np&&$('kind').value==='auto')){
     if(NL.yes&&!np&&$('kind').value==='auto')need('nPrice','홈택스 오피스텔·상업용 건물 고시 단가 (㎡당)','hometax');
-    if(concl==null){if(kind==='split'&&ls==null)need('landShare','대지권 면적 (등기부등본)','');if(kind==='land'&&ls==null)need('landShare','토지 면적 (토지대장)','');
+    if(concl==null&&!(NL.yes&&!np&&$('kind').value==='auto')){if(kind==='split'&&ls==null)need('landShare','대지권 면적 (등기부등본)','');if(kind==='land'&&ls==null)need('landShare','토지 면적 (토지대장)','');
       if(kind==='house'&&!hp)need('hPrice','주택 공시가격 (부동산공시가격알리미)','');if(lpv==null&&kind!=='notice'&&kind!=='house')need('lp','개별공시지가','');
       if(kind==='split'&&f.some(v=>v==null))need('bStr','건물 지수 (구조·용도·위치·잔가율)','');if(pu==='vat'&&!num($('supply').value))need('supply','토지·건물 일괄 공급가액','')}}
   const incomplete=concl==null||miss.some(m=>m.k==='nPrice');
