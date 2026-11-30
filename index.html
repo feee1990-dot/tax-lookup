@@ -223,6 +223,13 @@ async function resolvePnu(q){
   if(/^\d{19}/.test(it.id||''))return {pnu:it.id.slice(0,19),label:(a.road||q)};
   throw new Error('지번(PNU) 변환 실패');
 }
+function jsonpCb(url,cbParam){return new Promise((res,rej)=>{const cb='vw'+Date.now()+Math.floor(Math.random()*1e6);const s=document.createElement('script');const t=setTimeout(()=>{done();rej(new Error('응답 시간 초과'))},10000);function done(){clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}s.remove()}window[cb]=d=>{done();res(d)};s.onerror=()=>{done();rej(new Error('응답 없음'))};s.src=url+cbParam(cb);document.body.appendChild(s)})}
+async function nedTest(pnu){const y=($('baseDate').value||'').slice(0,4);const out={};
+  try{const d=await jsonpCb('https://api.vworld.kr/ned/wfs/getIndvdLandPriceWFS?typename=dt_d150&pnu='+pnu+'&maxFeatures=10&resultType=results&srsName=EPSG:4326&output=text/javascript'+vwBase(),cb=>'&format_options=callback:'+cb);out.wfs=JSON.stringify(d).slice(0,400)}catch(e){out.wfs='ERR '+e.message}
+  try{const d=await jsonpCb('https://api.vworld.kr/ned/data/getLandCharacteristics?stdrYear='+y+'&pnu='+pnu+'&format=json&numOfRows=10&pageNo=1'+vwBase(),cb=>'&callback='+cb);out.dataCb=JSON.stringify(d).slice(0,300)}catch(e){out.dataCb='ERR '+e.message}
+  try{const r=await fetch('https://api.vworld.kr/ned/data/getLandCharacteristics?stdrYear='+y+'&pnu='+pnu+'&format=json&numOfRows=10&pageNo=1'+vwBase());out.fetch='OK '+(await r.text()).slice(0,200)}catch(e){out.fetch='ERR '+e.message}
+  document.body.dataset.nedtest=JSON.stringify(out);return out}
+window.__nedTest=()=>S.pnu?nedTest(S.pnu):'조회 먼저';
 async function landPrice(pnu){
   const d=await jsonp('https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&format=json&errorformat=json&geometry=false&size=10&attrFilter=pnu:=:'+pnu+vwBase());
   const r=d&&d.response;if(!r)throw new Error('브이월드 응답 형식 이상');
