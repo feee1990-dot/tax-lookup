@@ -280,6 +280,7 @@ const raw=(t,o)=>'<details><summary>'+esc(t)+' 원자료</summary><pre>'+esc(JSO
 async function run(pnu,label){
   const p={sgg:pnu.slice(0,5),bjd:pnu.slice(5,10),plat:pnu[10]==='2'?'1':'0',bun:pnu.slice(11,15),ji:pnu.slice(15,19)};
   const dong=$('dong').value.trim(),ho=$('ho').value.trim();
+  ['landShare','nPrice','nDate','hPrice','deposit','rent','supply','apLand','apBld'].forEach(id=>{$(id).value=''});$('bAdj').value='';S.lc=null;S.hpNote='';S.rt=[];S.match=[];
   $('bUseSel').dataset.manual='';Object.assign(S,{pnu,label,p,dong,ho,umd:(label.match(/(\S+(동|리|가))\s+(산\s*)?\d/)||[])[1]||''});
   log('필지: '+label+' / PNU '+pnu,'ok');
   const by=+($('baseDate').value||'').slice(0,4)||new Date().getFullYear();
