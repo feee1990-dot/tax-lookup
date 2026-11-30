@@ -494,7 +494,9 @@ function calc(){
     const fmtC=c=>c['거래일']+' · '+fmt(c._area)+'㎡ · '+(c.floor?c.floor+'층 · ':'')+won(c._price)+(c.dealingGbn?' · '+c.dealingGbn:'');
     add('시가 검토 ①','해당 재산 매매·감정·수용·경매·공매 (평가기간 '+per+')',mv?won(mv)+(($('mvDate').value)?' ('+esc($('mvDate').value)+')':''):'입력 없음','상증법 §60② / 시행령 §49①');
     add('시가 검토 ②','유사재산 매매사례: 같은 지번·전용면적 ±5%·평가기간 내·해제거래 제외',sc.cands.length+'건'+(pk?' → 기준일에 가장 가까운 '+pk.rows.length+'건 '+won(pk.avg):''),'시행령 §49②·④ / 시행규칙 §15③'+(sc.strict?'':' — 이 유형은 면적·위치·용도·기준시가 유사 여부를 판단해야 함'));
-    sc.cands.slice(0,6).forEach(c=>add('└ 후보',esc(fmtC(c)),c===((pk&&pk.rows[0])||null)?'<b>채택 후보</b>':'',''));
+    const shown=(pk?pk.rows:[]).concat(sc.cands.filter(c=>!(pk&&pk.rows.includes(c)))).slice(0,8);
+    shown.forEach(c=>add('└ '+(pk&&pk.rows.includes(c)?'<b>채택</b>':'후보'),esc(fmtC(c))+(c['공시가±5%']?' · 공시가 '+esc(c['공시가±5%']):''),pk&&pk.rows.includes(c)?'<b>'+won(c._price)+'</b>':'',''));
+    S.pickTxt=pk?'채택 거래: '+pk.rows.map(fmtC).join(' / ')+(pk.rows.length>1?' (평균)':''):'';
     S.supTxt='보충적 평가액 '+won(sup)+' (시가가 인정되지 않을 때)';
     if(mv){concl=mv;conclLabel='시가 (해당 재산 매매·감정가액)';conclNote='해당 재산의 평가기간 내 매매·감정 등 가액이 우선 적용됩니다(시행령 §49①). 감정가액은 2곳 이상 평균이 원칙입니다(기준시가 10억 이하 1곳 가능, §49⑥).'}
     else if(pk&&sc.strict){concl=pk.avg;conclLabel='시가 (유사재산 매매사례가액) — 확인 필요';
@@ -552,7 +554,7 @@ function calc(){
   const box=incomplete&&miss.length?'<div class="alert" id="missingBox"><h3>정답을 내려면 아래 값이 필요합니다</h3><ul>'+miss.map(m=>'<li><b>'+esc(m.txt)+'</b>'+btn(m)+'</li>').join('')+'</ul></div>':'';
   const caution=!incomplete&&NL.yes&&!np?'<div class="alert caution"><h3>일괄고시 대상일 가능성</h3>홈택스 고시 단가를 넣기 전까지 이 금액은 참고용입니다.</div>':'';
   const v=$('verdict');v.className='verdict '+(incomplete?'todo':'done');
-  v.innerHTML='<div class="meta">'+meta+'</div><b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+(incomplete?'미완성':won(concl))+'</div>'+(S.supTxt&&(pu==='gift'||pu==='inh')&&!incomplete&&conclLabel.startsWith('시가')?'<div class="meta">'+esc(S.supTxt)+'</div>':'')+box+caution+((pu==='gift'||pu==='inh')?(S.mvBox||''):'')+'<p class="note">'+esc(conclNote)+'</p>';
+  v.innerHTML='<div class="meta">'+meta+'</div><b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+(incomplete?'미완성':won(concl))+'</div>'+(S.supTxt&&(pu==='gift'||pu==='inh')&&!incomplete&&conclLabel.startsWith('시가')?'<div class="meta">'+esc(S.pickTxt||'')+'</div><div class="meta">'+esc(S.supTxt)+'</div>':'')+box+caution+((pu==='gift'||pu==='inh')?(S.mvBox||''):'')+'<p class="note">'+esc(conclNote)+'</p>';
   v.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const el=$(b.dataset.go);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus()}}));
   S.text=rows.map(r=>r.map(c=>String(c).replace(/<[^>]+>/g,'')).join(' | ')).join('\n')+'\n결론: '+conclLabel+' '+won(concl);
 }
