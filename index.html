@@ -193,6 +193,15 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
         <div><label for="rent">월 임대료 (원)</label><input id="rent" inputmode="numeric"></div>
       </div>
     </fieldset>
+    <fieldset id="adjBox"><legend>지분 · 담보 (해당 있을 때만)</legend>
+      <div class="grid g-4">
+        <div><label for="share">소유 지분 (예: 1/2, 30%)</label><input id="share" placeholder="비우면 단독 소유"></div>
+        <div class="secOnly"><label for="secDebt">담보 채권액 — 평가기준일 현재 잔액 (원)</label><input id="secDebt" inputmode="numeric" placeholder="저당·근저당 대출 잔액 합계"></div>
+        <div class="secOnly"><label for="secMax">채권최고액 합계 (원)</label><input id="secMax" inputmode="numeric" placeholder="잔액보다 적으면 이 금액"></div>
+        <div class="secOnly"><label for="secJs">등기된 전세금 (원)</label><input id="secJs" inputmode="numeric" placeholder="임대보증금은 위 칸 값 사용"></div>
+      </div>
+      <p class="note secOnly">저당권 등이 설정된 재산은 담보 채권액 등(채권액 + 전세금·임대보증금 합계)과 시가·보충적 평가액 중 큰 금액으로 평가합니다(상증법 §66, 시행령 §63). 지분은 건물 전체로 평가한 뒤 마지막에 곱합니다.</p>
+    </fieldset>
     <fieldset id="homeBox"><legend>양도 — 주택 비과세·다주택 중과 체크 (주택일 때)</legend>
       <div class="grid g-4">
         <div><label for="hCnt">세대 보유 주택 수 (양도 주택 포함)</label><input id="hCnt" inputmode="numeric" placeholder="예: 2"></div>
@@ -373,7 +382,7 @@ const raw=(t,o)=>'<details><summary>'+esc(t)+' 원자료</summary><pre>'+esc(JSO
 async function run(pnu,label){
   const p={sgg:pnu.slice(0,5),bjd:pnu.slice(5,10),plat:pnu[10]==='2'?'1':'0',bun:pnu.slice(11,15),ji:pnu.slice(15,19)};
   const dong=$('dong').value.trim(),ho=$('ho').value.trim();
-  S.cplx=null;S.aptRow=null;S.userPick=null;$('ctYn').value='n';['landShare','nPrice','nDate','hPrice','deposit','rent','supply','apLand','apBld','ctLand','ctBld','mv','mvDate'].forEach(id=>{$(id).value=''});$('bAdj').value='';S.lc=null;S.hpNote='';S.rt=[];S.match=[];
+  S.cplx=null;S.aptRow=null;S.userPick=null;$('ctYn').value='n';['landShare','nPrice','nDate','hPrice','deposit','rent','supply','apLand','apBld','ctLand','ctBld','mv','mvDate','share','secDebt','secMax','secJs'].forEach(id=>{$(id).value=''});$('bAdj').value='';S.lc=null;S.hpNote='';S.rt=[];S.match=[];
   $('bUseSel').dataset.manual='';Object.assign(S,{pnu,label,p,dong,ho,umd:(label.match(/(\S+(동|리|가))\s+(산\s*)?\d/)||[])[1]||''});
   log('필지: '+label+' / PNU '+pnu,'ok');
   const by=+($('baseDate').value||'').slice(0,4)||new Date().getFullYear();
@@ -457,7 +466,7 @@ function nedLinks(){
     ['link-house','개별주택가격 '+y+'년',b+'getIndvdHousingPriceAttr?stdrYear='+y+pn+k]];
   $('nedLinks').innerHTML=L.map(([id,t,u])=>'<li><a id="'+id+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(t)+'</a></li>').join('');
 }
-function purposeUi(){const pu=$('purpose').value;const bl=document.querySelector('label[for=baseDate]');if(bl)bl.textContent=pu==='vat'?'공급계약일':pu==='trans'?'양도일 (평가기준일)':'평가기준일';$('homeBox').classList.toggle('hidden',pu!=='trans');$('rentBox').classList.toggle('hidden',!(pu==='gift'||pu==='inh'));$('vatBox').classList.toggle('hidden',!(pu==='vat'||pu==='trans'));const tr=pu==='trans';$('vatLegend').textContent=tr?'토지·건물 양도가액 안분 (구분 불분명·30% 판정)':'부가세 안분 — 토지·건물 공급가액';$('supplyLbl').textContent=tr?'토지·건물 일괄 양도가액 (원, 비우면 위 실지거래가액)':'토지·건물 일괄 공급가액 (원)';document.querySelectorAll('.vatOnly').forEach(e=>e.classList.toggle('hidden',tr));$('excLbl').textContent=tr?'30% 판정 예외 (소득세법 시행령 §166⑧)':'30% 판정 예외 (부가세법 시행령 §64②)';$('allocNote').textContent=tr?'양도가액 안분은 양도 당시 기준시가 기준입니다(소득세법 §100②, 시행령 §166⑥ → 부가세법 시행령 §64① 준용). 취득가액 안분(취득 당시 기준시가)과 여러 필지 일괄양도는 양도세 계산기에서 다룹니다.':'';const y=$('ctYn').value==='y';document.querySelectorAll('.ctOnly').forEach(e=>e.classList.toggle('hidden',!y))}
+function purposeUi(){const pu=$('purpose').value;const bl=document.querySelector('label[for=baseDate]');if(bl)bl.textContent=pu==='vat'?'공급계약일':pu==='trans'?'양도일 (평가기준일)':'평가기준일';$('homeBox').classList.toggle('hidden',pu!=='trans');$('rentBox').classList.toggle('hidden',!(pu==='gift'||pu==='inh'));$('adjBox').classList.toggle('hidden',pu==='vat');document.querySelectorAll('.secOnly').forEach(e=>e.classList.toggle('hidden',!(pu==='gift'||pu==='inh')));$('vatBox').classList.toggle('hidden',!(pu==='vat'||pu==='trans'));const tr=pu==='trans';$('vatLegend').textContent=tr?'토지·건물 양도가액 안분 (구분 불분명·30% 판정)':'부가세 안분 — 토지·건물 공급가액';$('supplyLbl').textContent=tr?'토지·건물 일괄 양도가액 (원, 비우면 위 실지거래가액)':'토지·건물 일괄 공급가액 (원)';document.querySelectorAll('.vatOnly').forEach(e=>e.classList.toggle('hidden',tr));$('excLbl').textContent=tr?'30% 판정 예외 (소득세법 시행령 §166⑧)':'30% 판정 예외 (부가세법 시행령 §64②)';$('allocNote').textContent=tr?'양도가액 안분은 양도 당시 기준시가 기준입니다(소득세법 §100②, 시행령 §166⑥ → 부가세법 시행령 §64① 준용). 취득가액 안분(취득 당시 기준시가)과 여러 필지 일괄양도는 양도세 계산기에서 다룹니다.':'';const y=$('ctYn').value==='y';document.querySelectorAll('.ctOnly').forEach(e=>e.classList.toggle('hidden',!y))}
 
 
 const IDX_VER='국세청 건물 기준시가 계산방법 고시 제2026-39호(2026.1.1. 시행)',IDX_YEAR=2026;
@@ -584,6 +593,11 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;
     else{concl=sup;conclLabel='보충적 평가액 (시가 없을 때)';
       conclNote=sc.cands.length?'':'조회된 실거래 중 평가기간 내 유사 매매사례가 없어 보충적 평가액을 적용했습니다. 해당 재산의 매매·감정가액이 있으면 입력하세요.';
       if(sc.cands.length)S.mvBox='<div class="alert caution"><h3>유사재산 후보 '+sc.cands.length+'건 — 판단 필요</h3>이 유형은 면적·위치·용도·기준시가 유사 여부를 판단해 시가 인정 여부를 정해야 합니다(시행규칙 §15③2).<ul>'+sc.cands.slice(0,4).map(c=>'<li>'+esc(fmtC(c))+'</li>').join('')+'</ul></div>';S.supTxt=''}
+    {const debt=num($('secDebt').value),cmax=num($('secMax').value),js=num($('secJs').value)||0,dp=num($('deposit').value)||0;
+      if(debt||js||(cmax&&!debt)){const d1=debt!=null?(cmax&&cmax<debt?cmax:debt):(cmax||0);const sec=d1+js+dp;
+        add('담보 채권액 등','채권액 '+fmt(debt??0)+(cmax?' (채권최고액 '+fmt(cmax)+(cmax<(debt??Infinity)?' 적용':'')+')':'')+(js?' + 전세금 '+fmt(js):'')+(dp?' + 임대보증금 '+fmt(dp):''),won(sec),'상증법 §66 / 시행령 §63①·② — 채권최고액이 채권액보다 적으면 최고액, 여러 채권은 합계');
+        if(concl!=null&&sec>concl){add('§66 비교','max('+won(concl)+', '+won(sec)+')',won(sec),'담보 채권액 등이 더 큼 → 이 금액으로 평가');concl=sec;conclLabel='담보 채권액 등 (저당권 등 설정 재산 평가특례, 상증법 §66)';conclNote='시가·보충적 평가액보다 담보 채권액 등이 커서 그 금액으로 평가했습니다(§66). '+(conclNote||'')}
+        else if(concl!=null)add('§66 비교','max('+won(concl)+', '+won(sec)+')',won(concl),'기존 평가액이 더 큼 → 유지')}}
   }else if(pu==='trans'){
     S.alloc=null;{const al=num($('apLand').value),ab=num($('apBld').value);const y=$('ctYn').value==='y';const cL=y?num($('ctLand').value):null,cB=y?num($('ctBld').value):null;const T=num($('supply').value)||(cL!=null&&cB!=null?cL+cB:null)||num($('sale').value);const exc=$('vatExc').value;
       let L=null,B=null,how='';if(al&&ab){L=al;B=ab;how='감정평가가액 비율'}else if(land!=null&&bld!=null){L=land;B=bld;how='양도 당시 토지·건물 기준시가 비율'+(NL0.yes||kind==='notice'||kind==='house'?' (일괄고시 건물: 건물은 기준시가 계산방법 준용 — 국세청 고시 제2025-26호 제2조)':'')}
@@ -648,6 +662,7 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;
     concl=final;conclLabel='건물분 공급가액 (부가세 과세표준) — '+how2;
     conclNote='공급가액 합계가 부가세 포함 금액이면 "부가세 포함"을 선택하세요. 일괄고시 건물의 안분은 국세청 고시 제2025-26호 제2조를 따랐습니다(안분 산식 표는 원문 이미지라 직접 대조 필요).';
   }
+  S.share=null;if(pu!=='vat'&&concl!=null){const sh=parseShare($('share').value);if(sh&&sh.v>0&&sh.v<1){add('지분 적용',won(concl)+' × '+esc(sh.txt),won(concl*sh.v),'공유지분 평가: 전체 가액 × 지분 (§66 담보액도 전체 기준 비교 후 지분 적용 — 담보가 지분에만 설정된 경우는 별도 판단)');S.share={full:concl,...sh};concl=Math.floor(concl*sh.v);conclLabel+=' × 지분 '+sh.txt}}
   S.ctx={pu,base,f,perM,area,bld,land,lpv,ls,kind,concl,conclLabel,adj,useAdj,rows:rows.slice(),std};
   $('tbl-calc').tBodies[0].innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="n">'+r[2]+'</td><td class="note">'+esc(r[3])+'</td></tr>').join('');
   const miss=[];const need=(k,txt,act)=>miss.push({k,txt,act});
@@ -680,7 +695,7 @@ async function start(fn){$('status').innerHTML='';$('go').disabled=true;prog('�
 $('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(!q){log('주소를 입력하세요.','warn');return}start(async()=>{const{pnu,label}=await resolvePnu(q);await run(pnu,label)})});
 $('goManual').addEventListener('click',()=>start(async()=>{const b=digits($('bjd').value);if(b.length!==10)throw new Error('법정동코드는 10자리입니다.');
   const pnu=b+($('san').value.trim()?'2':'1')+digits($('bun').value).padStart(4,'0')+digits($('ji').value||'0').padStart(4,'0');await run(pnu,'직접 입력 '+b+' '+$('bun').value+'-'+($('ji').value||'0'))}));
-const MONEY=['nPrice','hPrice','lp','bBase','mv','deposit','rent','sale','supply','apLand','apBld','ctLand','ctBld'];
+const MONEY=['secDebt','secMax','secJs','nPrice','hPrice','lp','bBase','mv','deposit','rent','sale','supply','apLand','apBld','ctLand','ctBld'];
 function commaFmt(el){const raw=String(el.value||'');if(!raw)return;const neg=raw.trim().startsWith('-');const d=raw.replace(/[^0-9]/g,'');if(!d){return}const f=(neg?'-':'')+(+d).toLocaleString('ko-KR');if(f===raw)return;
   const right=raw.length-(el.selectionEnd??raw.length);el.value=f;try{if(document.activeElement===el){const p=Math.max(0,f.length-right);el.setSelectionRange(p,p)}}catch(e){}}
 function fmtMoneyAll(){MONEY.forEach(id=>{const el=$(id);if(el)commaFmt(el)})}
@@ -704,6 +719,7 @@ $('closeDlg').addEventListener('click',()=>$('allDlg').close());
 $('usePick').addEventListener('click',()=>{if(!S.dlgSel.size){alertMsg('채택할 거래를 체크하세요.');return}S.userPick=[...S.dlgSel];$('allDlg').close();calc();$('verdict').scrollIntoView({behavior:'smooth',block:'start'})});
 $('resetPick').addEventListener('click',()=>{S.userPick=null;$('allDlg').close();calc()});
 function alertMsg(m){$('allCnt').textContent=m}
+function parseShare(t){t=String(t||'').trim();if(!t)return null;let m=t.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);if(m)return {v:+m[1]/+m[2],txt:m[1]+'/'+m[2]};m=t.match(/^(\d+(?:\.\d+)?)\s*%$/);if(m)return {v:+m[1]/100,txt:m[1]+'%'};m=t.match(/^0?\.\d+$/);if(m)return {v:+t,txt:t};return null}
 function ymd(x){return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
 window.openAll=openAll;
 
