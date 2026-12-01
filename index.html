@@ -18,8 +18,9 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
 h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0 0 6px}
-.brand{margin-bottom:10px}
-.brand img{height:clamp(64px,12vw,110px);max-width:100%;width:auto;object-fit:contain;display:none;margin-bottom:12px}
+.foot{text-align:center;padding:40px 0 28px}
+.foot img{width:min(520px,90%);height:auto;display:block;margin:0 auto 10px}
+.foot p{margin:0;font-size:14px;opacity:.75}
 .byline{font-size:14px;opacity:.75;margin:0 0 6px;letter-spacing:.02em}
 h2{font-size:20px;margin:30px 0 10px}
 p.sub{color:var(--mute);margin:0 0 18px}
@@ -209,6 +210,7 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
   </details>
     <details id="logBox"><summary>조회 로그 (기술 정보)</summary><ul id="status"></ul></details>
   </section>
+  <footer class="foot"><img src="logo.png" alt="해신세무회계 Hasin Tax &amp; Accounting"><p>by 박철희 세무사</p></footer>
 </div>
 
 <script>
