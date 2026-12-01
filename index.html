@@ -522,7 +522,7 @@ function calc(){fmtMoneyAll();
     std=land;add('토지 기준시가','공시지가 '+fmt(lpv)+'원/㎡('+esc($('lpYear').value||'?')+') × 면적 '+fmt(ls)+'㎡',won(std),'개별공시지가는 평가기준일 현재 고시된 것(상증법 시행령 §50⑥). 배율지역이면 배율방법(§61②)');
   }else{
     add('기준시가 구분','토지 + 건물 별도','','상증법 §61①1·2 / 소득세법 §99①1가·나');
-    add('토지분','공시지가 '+fmt(lpv)+'원/㎡('+esc($('lpYear').value||'?')+') × 대지권 '+fmt(ls)+'㎡',won(land),'개별공시지가는 평가기준일 현재 고시된 것(상증법 시행령 §50⑥)');
+    add('토지분','공시지가 '+fmt(lpv)+'원/㎡('+esc($('lpYear').value||'?')+') × '+(S.coll?'대지권 ':'토지 ')+fmt(ls)+'㎡',won(land),'개별공시지가는 평가기준일 현재 고시된 것(상증법 시행령 §50⑥)');
     add('건물분','㎡당 '+f.map(fmt).join(' × ')+(useAdj?' × 조정률 '+fmt(adj):'')+' = '+(perM!=null?perM.toLocaleString('ko-KR')+'원(1,000원 미만 버림)':'-')+' × 면적 '+fmt(area)+'㎡',won(bld),'국세청 건물 기준시가 계산방법 고시 §5(면적은 연면적, 집합건물은 전용+공용) ~ §11. 조정률은 상속·증여만(§5②)');
     (S.match||[]).forEach(m=>add('└ '+esc(m.item),'대장: '+esc(m.src)+' → 고시: '+esc(m.to),'<b>'+esc(m.type)+'</b>',m.note+(m.type==='유사'?' (가장 유사한 항목 적용)':'')));
     if(+(base||'').slice(0,4)!==IDX_YEAR)add('⚠ 지수표 연도','평가기준일 '+esc(base)+' / 내장 지수표 '+IDX_YEAR+'년','확인 필요','평가기준일이 속한 연도의 고시로 다시 계산해야 함');
