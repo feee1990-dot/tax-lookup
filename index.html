@@ -547,7 +547,7 @@ function pickNearest(cands,base){const b=new Date(base).getTime();const withPc=c
   return best.length?{rows:best,avg:best.reduce((a,c)=>a+c._price,0)/best.length}:null}
 function noticeLikely(){
   const t=S.title||{},u=(S.use||'')+' '+(S.etcUse||'');const addr=(t.platPlc||S.label||'');
-  const metro=/^(서울|인천|경기|부산|대구|광주|대전|울산|세종)/.test(addr.trim());
+  const metro=/^(서울|인천|경기|부산|대구|광주|대전|울산|세종)/.test(addr.trim())||/^전남광주통합특별시\s*(동구|서구|남구|북구|광산구)/.test(addr.trim());
   if(/오피스텔/.test(u))return {yes:true,why:'오피스텔(전국 고시대상)'};
   const res=/아파트|공동주택|단독|다가구|다세대|연립|다중주택|기숙사/.test(u);
   const big=(+t.totArea||0)>=3000||(+t.hoCnt||0)>=100;const coll=S.own&&S.own.length>0;
