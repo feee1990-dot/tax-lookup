@@ -288,7 +288,8 @@ function unitVariants(dong,ho){const ds=dong?[dong,dong+'동'].filter((v,i,a)=>a
   const out=[];for(const d of ds)for(const x of hs)out.push((d?'&dongNm='+encodeURIComponent(d):'')+(x?'&hoNm='+encodeURIComponent(x):''));return out}
 async function firstHit(fn,variants){for(const v of variants){try{const r=await fn(v);if(r.length)return r}catch(e){}}return []}
 async function nedAll(op,params,maxPages){let all=[];for(let pg=1;pg<=(maxPages||6);pg++){const d=await jsonpCb('https://api.vworld.kr/ned/data/'+op+'?format=json&numOfRows=1000&pageNo='+pg+params+vwBase(),cb=>'&callback='+cb);
-  const box=d&&Object.values(d).find(v=>v&&typeof v==='object'&&'field' in v);const f=box&&box.field?(Array.isArray(box.field)?box.field:[box.field]):[];all=all.concat(f);if(f.length<1000)break}return all}
+  const f=nedRows(d);if(pg===1&&!f.length)S.nedLast=JSON.stringify(d).slice(0,300);all=all.concat(f);if(f.length<1000)break}return all}
+function nedRows(d){if(!d||typeof d!=='object')return [];const box=Object.values(d).find(v=>v&&typeof v==='object'&&!Array.isArray(v));if(!box)return [];let f=box.field;if(f==null){const k=Object.keys(box).find(k=>Array.isArray(box[k])||(box[k]&&typeof box[k]==='object'&&!/result|response|error/i.test(k)));f=k?box[k]:null}return f==null?[]:(Array.isArray(f)?f:[f])}
 async function nedYears(op,pnu,extra,year){for(const y of [year,year-1]){const f=await ned(op,'&pnu='+pnu+'&stdrYear='+y+(extra||''));if(f.length)return f}return []}
 async function landPrice(pnu){
   const d=await jsonp('https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&format=json&errorformat=json&geometry=false&size=10&attrFilter=pnu:=:'+pnu+vwBase());
@@ -369,7 +370,7 @@ async function run(pnu,label){
     if(m.length){const x=m[0];const q=String(x.ldaQotaRate||'').split('/').map(v=>parseFloat(v));const fa=num(lc.lndpclAr);
       if(q.length===2&&q[0]>0&&q[1]>0){const ar=fa?Math.round(fa*q[0]/q[1]*1e4)/1e4:q[0];$('landShare').value=ar;
         S.lda={rate:x.ldaQotaRate,ar,fa,dt:x.lastUpdtDt,dong:x.buldDongNm,ho:x.buldHoNm,n:m.length};log('대지권등록부: '+x.ldaQotaRate+' → '+ar+'㎡','ok')}}
-    else log('대지권등록부: 해당 호 없음 ('+all.length+'건 조회)','warn')}catch(e){log('대지권등록부: '+e.message,'warn')}}
+    else log('대지권등록부: 해당 호 없음 ('+all.length+'건 조회)'+(all.length?'':' 응답: '+(S.nedLast||'')),'warn')}catch(e){log('대지권등록부: '+e.message,'warn')}}
   const sum=[['건물명',t.bldNm||'-'],['주용도',S.use||'-'],['구조',S.strct||'-'],['사용승인일',fmtDay(t.useAprDay)],['연면적㎡',t.totArea?fmt(+t.totArea):'-'],['호수',t.hoCnt||'-'],
     ['전유면적㎡',ho?fmt(sOwn):'호 미입력'],['공용면적㎡',ho?fmt(sPub):'호 미입력'],['대지면적㎡',t.platArea?fmt(+t.platArea):'-'],['대지권 면적㎡',S.lda?fmt(S.lda.ar)+' ('+S.lda.rate+')':(ho?'조회 안 됨':'-')],['지목',S.jimok||'-'],['필지 면적㎡',lc.lndpclAr?fmt(+lc.lndpclAr):'-'],['용도지역',lc.prposArea1Nm||'-'],['개별공시지가 원/㎡',$('lp').value?(+$('lp').value).toLocaleString('ko-KR')+' ('+($('lpYear').value||'?')+')':'-'],['주택 공시가격',hp?(+hp).toLocaleString('ko-KR')+'원':'-']];
   $('summary').innerHTML=sum.map(([a,b])=>'<div><b>'+esc(a)+'</b><span>'+esc(b)+'</span></div>').join('');
