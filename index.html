@@ -18,7 +18,9 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
 h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0 0 6px}
-.wm{position:absolute;top:14px;right:16px;width:clamp(110px,18vw,180px);height:auto;opacity:.28;pointer-events:none;user-select:none;z-index:0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.wm{width:clamp(120px,20vw,210px);height:auto;opacity:.55;pointer-events:none;user-select:none;flex:none;margin-bottom:10px}
+@media (max-width:560px){.head{flex-direction:column-reverse;align-items:flex-start}.wm{width:140px}}
 .foot{text-align:center;padding:40px 0 28px}
 .foot img{width:min(520px,90%);height:auto;display:block;margin:0 auto 10px}
 .foot p{margin:0;font-size:14px;opacity:.75}
@@ -77,10 +79,11 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
 </head>
 <body>
 <div class="band">
-  <img class="wm" src="logo.png" alt="" aria-hidden="true">
+  <div class="head"><div>
   <h1>부동산 평가 조회기</h1>
   <p class="byline">by 박철희 세무사</p>
   <p class="sub">주소·호수·평가기준일·목적을 넣고 조회를 누르면 평가액이 맨 위에 나옵니다.</p>
+  </div><img class="wm" src="logo.png" alt="" aria-hidden="true"></div>
 
   <form id="f" class="grid g-main">
     <div><label for="q">주소 (지번 또는 도로명)</label><input id="q" placeholder="예: 인천 서해구 가정동 617-3" autocomplete="off"></div>
@@ -457,7 +460,7 @@ function noticeLikely(){
   const big=(+t.totArea||0)>=3000||(+t.hoCnt||0)>=100;const coll=S.own&&S.own.length>0;
   if(!res&&metro&&big&&coll)return {yes:true,why:'수도권·광역시·세종 소재 구분소유 상업용 건물, 연면적 '+fmt(+t.totArea||0)+'㎡ / '+(t.hoCnt||'-')+'호 (3,000㎡ 또는 100호 이상)'};
   return {yes:false,why:''}}
-function calc(){
+function calc(){fmtMoneyAll();
   if(!S.p)return;
   const pu=$('purpose').value,base=$('baseDate').value;const rows=[];const add=(a,b,c,d)=>rows.push([a,b,c,d]);
   const area=num($('area').value),np=num($('nPrice').value),hp=num($('hPrice').value),lpv=num($('lp').value),ls=num($('landShare').value);
@@ -579,6 +582,11 @@ async function start(fn){$('status').innerHTML='';$('go').disabled=true;prog('�
 $('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(!q){log('주소를 입력하세요.','warn');return}start(async()=>{const{pnu,label}=await resolvePnu(q);await run(pnu,label)})});
 $('goManual').addEventListener('click',()=>start(async()=>{const b=digits($('bjd').value);if(b.length!==10)throw new Error('법정동코드는 10자리입니다.');
   const pnu=b+($('san').value.trim()?'2':'1')+digits($('bun').value).padStart(4,'0')+digits($('ji').value||'0').padStart(4,'0');await run(pnu,'직접 입력 '+b+' '+$('bun').value+'-'+($('ji').value||'0'))}));
+const MONEY=['nPrice','hPrice','lp','bBase','mv','deposit','rent','sale','supply','apLand','apBld'];
+function commaFmt(el){const raw=String(el.value||'');if(!raw)return;const neg=raw.trim().startsWith('-');const d=raw.replace(/[^0-9]/g,'');if(!d){return}const f=(neg?'-':'')+(+d).toLocaleString('ko-KR');if(f===raw)return;
+  const right=raw.length-(el.selectionEnd??raw.length);el.value=f;try{if(document.activeElement===el){const p=Math.max(0,f.length-right);el.setSelectionRange(p,p)}}catch(e){}}
+function fmtMoneyAll(){MONEY.forEach(id=>{const el=$(id);if(el)commaFmt(el)})}
+MONEY.forEach(id=>{const el=$(id);if(el)el.addEventListener('input',()=>commaFmt(el))});
 purposeUi();
 }
 </script>
