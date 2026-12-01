@@ -79,6 +79,36 @@ dialog#allDlg::backdrop{background:rgba(10,15,25,.55)}
 #allDlg input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--acc)}
 .dlgBar label{white-space:nowrap}.dlgBar select{width:auto;min-height:34px;padding:0 8px}
 button.sm{min-height:34px;padding:0 12px;font-size:14px}
+dialog#repDlg{width:min(900px,98vw);max-height:94vh;border:0;border-radius:14px;padding:0;background:#e9edf2}
+dialog#repDlg::backdrop{background:rgba(10,15,25,.6)}
+.repBar{position:sticky;top:0;z-index:3;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:#e9edf2;border-bottom:1px solid #cfd6df}
+.repBar span{font-size:13px;color:#444}
+.repWrap{padding:16px;overflow:auto;max-height:calc(94vh - 64px)}
+#repDoc{background:#fff;color:#111;max-width:794px;margin:0 auto;padding:44px 48px;box-shadow:0 2px 12px rgba(0,0,0,.12);font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:13px;line-height:1.55}
+#repDoc h1{font-size:22px;text-align:center;margin:0 0 4px;letter-spacing:.06em;color:#111}
+#repDoc .rsub{text-align:center;color:#555;margin:0 0 22px;font-size:12px}
+#repDoc h4{font-size:14px;margin:22px 0 8px;padding-left:8px;border-left:4px solid #1f4690;color:#111}
+#repDoc table{width:100%;border-collapse:collapse;margin:0 0 4px;font-size:12.5px}
+#repDoc th,#repDoc td{border:1px solid #9aa3ad;padding:6px 8px;vertical-align:middle;color:#111;background:#fff}
+#repDoc th{background:#eef2f7;font-weight:600;text-align:center;white-space:nowrap}
+#repDoc td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#repDoc td.c{text-align:center}
+#repDoc tr.tot td{font-weight:700;background:#f6f8fb}
+#repDoc .concl{border:2px solid #1f4690;border-radius:6px;padding:12px 16px;margin:6px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}
+#repDoc .concl b{font-size:20px;color:#1f4690}
+#repDoc .rnote{font-size:11.5px;color:#444;margin:4px 0}
+#repDoc ol{margin:4px 0 0 18px;padding:0;font-size:12px}
+#repDoc .rfoot{margin-top:28px;padding-top:12px;border-top:1px solid #ccd;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+#repDoc .rfoot img{height:38px}
+#repDoc .rfoot div{font-size:12px;color:#333;text-align:right}
+@media print{
+  body>*:not(#repDlg){display:none!important}body::before{display:none!important}
+  dialog#repDlg{position:static;width:auto;max-height:none;background:#fff;box-shadow:none;border:0;padding:0;margin:0;display:block}
+  dialog#repDlg::backdrop{display:none}.repBar{display:none!important}.repWrap{padding:0;max-height:none;overflow:visible}
+  #repDoc{box-shadow:none;max-width:none;padding:0;margin:0}
+  #repDoc h4,#repDoc table{break-inside:avoid}
+  @page{size:A4;margin:16mm 14mm}
+}
 .alert{margin-top:14px;border:2px solid #d92d20;background:light-dark(#fff1f0,#3a1512);border-radius:12px;padding:14px 16px}
 .alert h3{margin:0 0 8px;font-size:17px;color:light-dark(#b42318,#ff8a80)}
 .alert ul{margin:0;padding-left:20px}.alert li{margin:6px 0}
@@ -119,7 +149,7 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
   <section id="calcSec" class="hidden">
     <h2>계산 근거</h2>
     <div class="scroll"><table id="tbl-calc"><thead><tr><th>단계</th><th>계산식</th><th>금액·값</th><th>근거</th></tr></thead><tbody></tbody></table></div>
-    <p><button id="copyBtn" type="button" class="ghost">요약 복사</button> <span id="copyMsg" class="note"></span></p>
+    <p><button id="repBtn" type="button">계산서 보기 (인쇄·PDF·복사)</button> <button id="copyBtn" type="button" class="ghost">요약 복사</button> <span id="copyMsg" class="note"></span></p>
   </section>
 
   <section id="evalSec" class="hidden">
@@ -242,6 +272,7 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
 <div class="dlgBar" style="margin-top:8px"><span id="allCnt"></span><button type="button" class="sm" id="usePick">선택 거래로 시가 채택</button><button type="button" class="sm ghost" id="resetPick">자동 추천으로 되돌리기</button><button type="button" class="sm ghost" id="closeDlg">닫기</button></div>
 <p class="note" style="margin:6px 0 0">★ = 자동 추천(채택) · ◎ = 요건 충족 후보. 여러 건을 체크하면 평균으로 채택합니다(시행령 §49② 같은 날 복수 거래 평균). 직접 선택한 경우 결과에 "직접 선택"으로 표시됩니다.</p></div>
 <div class="dlgBody"><table id="allTbl"></table></div></dialog>
+<dialog id="repDlg"><div class="repBar"><button type="button" class="sm" id="repPrint">인쇄 · PDF 저장</button><button type="button" class="sm ghost" id="repCopy">표 복사 (엑셀·한글·메일에 붙여넣기)</button><button type="button" class="sm ghost" id="repClose">닫기</button><span id="repMsg"></span></div><div class="repWrap"><div id="repDoc"></div></div></dialog>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -493,7 +524,7 @@ function noticeLikely(){
   const big=(+t.totArea||0)>=3000||(+t.hoCnt||0)>=100;const coll=S.own&&S.own.length>0;
   if(!res&&metro&&big&&coll)return {yes:true,why:'수도권·광역시·세종 소재 구분소유 상업용 건물, 연면적 '+fmt(+t.totArea||0)+'㎡ / '+(t.hoCnt||'-')+'호 (3,000㎡ 또는 100호 이상)'};
   return {yes:false,why:''}}
-function calc(){fmtMoneyAll();
+function calc(){fmtMoneyAll();S.vat=null;
   if(!S.p)return;
   const pu=$('purpose').value,base=$('baseDate').value;const rows=[];const add=(a,b,c,d)=>rows.push([a,b,c,d]);
   const area=num($('area').value),np=num($('nPrice').value),hp=num($('hPrice').value),lpv=num($('lp').value),ls=num($('landShare').value);
@@ -599,9 +630,11 @@ function calc(){fmtMoneyAll();
       else if(diff>=0.3){final=alB;how2='30% 이상 차이 → 안분가액 적용';add('30% 판정','차이 '+(Math.round(diff*1e4)/100)+'% ≥ 30%',won(alB),'부가세법 §29⑨2')}
       else{final=cB;how2='30% 미만 → 계약서 가액 인정';add('30% 판정','차이 '+(Math.round(diff*1e4)/100)+'% < 30%',won(cB),'부가세법 §29⑨ 본문')}}
     if(final!=null)add('참고: 건물분 부가세','건물 공급가액 × 10%',won(final*0.1),'');
+    S.vat={sup,vinc,L,B,ratio,alB,alL,cL,cB,al,ab,exc,final,how,how2,basis};
     concl=final;conclLabel='건물분 공급가액 (부가세 과세표준) — '+how2;
     conclNote='공급가액 합계가 부가세 포함 금액이면 "부가세 포함"을 선택하세요. 일괄고시 건물의 안분은 국세청 고시 제2025-26호 제2조를 따랐습니다(안분 산식 표는 원문 이미지라 직접 대조 필요).';
   }
+  S.ctx={pu,base,f,perM,area,bld,land,lpv,ls,kind,concl,conclLabel,adj,useAdj,rows:rows.slice(),std};
   $('tbl-calc').tBodies[0].innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="n">'+r[2]+'</td><td class="note">'+esc(r[3])+'</td></tr>').join('');
   const miss=[];const need=(k,txt,act)=>miss.push({k,txt,act});
   if(concl==null||(NL.yes&&!np&&$('kind').value==='auto')){
@@ -616,7 +649,7 @@ function calc(){fmtMoneyAll();
   const box=incomplete&&miss.length?'<div class="alert" id="missingBox"><h3>정답을 내려면 아래 값이 필요합니다</h3><ul>'+miss.map(m=>'<li><b>'+esc(m.txt)+'</b>'+btn(m)+'</li>').join('')+'</ul></div>':'';
   const caution=!incomplete&&NL.yes&&!np?'<div class="alert caution"><h3>일괄고시 대상일 가능성</h3>홈택스 고시 단가를 넣기 전까지 이 금액은 참고용입니다.</div>':'';
   const v=$('verdict');v.className='verdict '+(incomplete?'todo':'done');
-  v.innerHTML='<div class="meta">'+meta+'</div><b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+(incomplete?'미완성':won(concl))+'</div>'+(S.supTxt&&(pu==='gift'||pu==='inh')&&!incomplete&&conclLabel.startsWith('시가')?'<div class="meta">'+esc(S.pickTxt||'')+'</div><div class="meta">'+esc(S.supTxt)+'</div>':'')+((pu==='gift'||pu==='inh')&&(S.rt||[]).length?'<p style="margin:10px 0 0"><button type="button" class="ghost sm" onclick="openAll()">실거래 전체 목록 보기 ('+S.rt.length+'건)</button></p>':'')+box+caution+((pu==='gift'||pu==='inh')?(S.mvBox||''):'')+'<p class="note">'+esc(conclNote)+'</p>';
+  v.innerHTML='<div class="meta">'+meta+'</div><b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+(incomplete?'미완성':won(concl))+'</div>'+(S.supTxt&&(pu==='gift'||pu==='inh')&&!incomplete&&conclLabel.startsWith('시가')?'<div class="meta">'+esc(S.pickTxt||'')+'</div><div class="meta">'+esc(S.supTxt)+'</div>':'')+'<p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap">'+(concl!=null?'<button type="button" class="sm" onclick="openRep()">계산서 보기 · 인쇄 · 복사</button>':'')+((pu==='gift'||pu==='inh')&&(S.rt||[]).length?'<button type="button" class="ghost sm" onclick="openAll()">실거래 전체 목록 보기 ('+S.rt.length+'건)</button>':'')+'</p>'+box+caution+((pu==='gift'||pu==='inh')?(S.mvBox||''):'')+'<p class="note">'+esc(conclNote)+'</p>';
   v.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const el=$(b.dataset.go);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus()}}));
   S.text=rows.map(r=>r.map(c=>String(c).replace(/<[^>]+>/g,'')).join(' | ')).join('\n')+'\n결론: '+conclLabel+' '+won(concl);
 }
@@ -659,6 +692,56 @@ $('resetPick').addEventListener('click',()=>{S.userPick=null;$('allDlg').close()
 function alertMsg(m){$('allCnt').textContent=m}
 function ymd(x){return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
 window.openAll=openAll;
+
+function repBuild(){const c=S.ctx;if(!c)return '';const t=S.title||{};const v=S.vat;const W=x=>x==null?'-':Math.round(x).toLocaleString('ko-KR');const P=x=>x==null?'-':(Math.round(x*1e6)/1e4).toFixed(2)+'%';const N=x=>x==null?'-':fmt(x);
+  const strip=h=>String(h??'').replace(/<[^>]+>/g,'');const today=new Date();const td=today.getFullYear()+'. '+(today.getMonth()+1)+'. '+today.getDate()+'.';
+  const purpTxt=$('purpose').selectedOptions[0].text;const unit=(S.dong?S.dong+'동 ':'')+(S.ho?S.ho+'호':'');
+  const obj='<table><tr><th style="width:18%">소재지</th><td colspan="3">'+esc(S.label||'')+(unit?' '+esc(unit):'')+'</td></tr>'
+   +'<tr><th>건물명</th><td>'+esc(t.bldNm||'-')+'</td><th style="width:18%">용도</th><td>'+esc(S.use||'-')+(S.etcUse&&S.etcUse!==S.use?' ('+esc(S.etcUse)+')':'')+'</td></tr>'
+   +'<tr><th>구조</th><td>'+esc(S.strct||'-')+'</td><th>사용승인일</th><td>'+esc(fmtDay(t.useAprDay))+'</td></tr>'
+   +'<tr><th>'+(S.coll?'대지권 면적':'토지 면적')+'</th><td class="r">'+N(c.ls)+' ㎡'+(S.lda?' <span class="rnote">(대지권비율 '+esc(S.lda.rate)+')</span>':'')+'</td><th>건물 면적</th><td class="r">'+N(c.area)+' ㎡ '+(S.coll?'<span class="rnote">(전용 '+N(S.sOwn)+' + 공용 '+N(S.sPub)+')</span>':'<span class="rnote">(연면적)</span>')+'</td></tr>'
+   +'<tr><th>'+(c.pu==='vat'?'공급계약일':'평가기준일')+'</th><td>'+esc(c.base)+'</td><th>목적</th><td>'+esc(purpTxt)+'</td></tr></table>';
+  const f=c.f||[];const idxRows=(S.match||[]).map(m=>'<tr><td class="c">'+esc(m.item)+'</td><td>'+esc(m.src)+'</td><td>'+esc(m.to)+'</td><td class="c">'+esc(m.type)+'</td></tr>').join('');
+  const bldCalc='<table><tr><th>기준가격</th><th>구조지수</th><th>용도지수</th><th>위치지수</th><th>잔가율</th>'+(c.useAdj&&c.pu!=='vat'?'<th>조정률</th>':'')+'<th>㎡당 금액</th><th>면적(㎡)</th><th>건물 기준시가</th></tr>'
+   +'<tr><td class="r">'+W(f[0])+'</td><td class="r">'+(f[1]??'-')+'</td><td class="r">'+(f[2]??'-')+'</td><td class="r">'+(f[3]??'-')+'</td><td class="r">'+(f[4]??'-')+'</td>'+(c.useAdj&&c.pu!=='vat'?'<td class="r">'+(c.adj??1)+'</td>':'')+'<td class="r">'+W(c.perM)+'</td><td class="r">'+N(c.area)+'</td><td class="r">'+W(c.bld)+'</td></tr></table>'
+   +'<p class="rnote">㎡당 금액은 1,000원 미만 버림. 국세청 건물 기준시가 계산방법 고시 제2026-39호.</p>'
+   +(idxRows?'<table><tr><th style="width:14%">항목</th><th>건축물대장</th><th>고시 적용 항목</th><th style="width:10%">매칭</th></tr>'+idxRows+'</table>':'');
+  const landCalc='<table><tr><th>개별공시지가(원/㎡)</th><th>기준연도</th><th>'+(S.coll?'대지권 면적':'토지 면적')+'(㎡)</th><th>토지 기준시가</th></tr><tr><td class="r">'+W(c.lpv)+'</td><td class="c">'+esc($('lpYear').value||'-')+'</td><td class="r">'+N(c.ls)+'</td><td class="r">'+W(c.land)+'</td></tr></table>';
+  let body='';
+  if(c.pu==='vat'&&v){
+    const hasCt=v.cL!=null&&v.cB!=null;const diff=hasCt&&v.alB?Math.abs(v.cB-v.alB)/v.alB:null;const useAp=v.al&&v.ab;
+    body+='<h4>1. 물건의 표시</h4>'+obj;
+    body+='<h4>2. 공급가액</h4><table><tr><th style="width:30%">토지·건물 일괄 공급가액</th><td class="r">'+W(v.sup)+' 원</td><th style="width:18%">부가세</th><td>'+(v.vinc?'포함 (총액)':'별도')+'</td></tr>'
+      +(hasCt?'<tr><th>계약서상 구분 가액</th><td colspan="3">토지 '+W(v.cL)+' 원 / 건물 '+W(v.cB)+' 원</td></tr>':'<tr><th>계약서상 구분 가액</th><td colspan="3">구분 기재 없음 (실지거래가액 중 토지·건물 가액 구분 불분명)</td></tr>')+'</table>';
+    if(useAp){body+='<h4>3. 안분 기준가액 — 감정평가가액</h4><table><tr><th>토지 감정가액</th><th>건물 감정가액</th><th>합계</th></tr><tr><td class="r">'+W(v.al)+'</td><td class="r">'+W(v.ab)+'</td><td class="r">'+W(v.al+v.ab)+'</td></tr></table>'}
+    else{body+='<h4>3. 안분 기준가액 — 공급계약일 현재 기준시가</h4><p class="rnote" style="margin-bottom:6px">'+esc(v.how||'')+'</p><b style="font-size:12.5px">(1) 토지</b>'+landCalc+'<b style="font-size:12.5px;display:block;margin-top:10px">(2) 건물</b>'+bldCalc}
+    const L=v.L,B=v.B,tot=L!=null&&B!=null?L+B:null;
+    body+='<h4>4. 안분 계산</h4><table><tr><th>구분</th><th>기준가액</th><th>비율</th><th>공급가액</th><th>부가가치세</th></tr>'
+      +'<tr><td class="c">토지</td><td class="r">'+W(L)+'</td><td class="r">'+P(tot?L/tot:null)+'</td><td class="r">'+W(v.alL)+'</td><td class="r">면세</td></tr>'
+      +'<tr><td class="c">건물</td><td class="r">'+W(B)+'</td><td class="r">'+P(v.ratio)+'</td><td class="r">'+W(v.alB)+'</td><td class="r">'+W(v.alB!=null?v.alB*0.1:null)+'</td></tr>'
+      +'<tr class="tot"><td class="c">합계</td><td class="r">'+W(tot)+'</td><td class="r">100.00%</td><td class="r">'+W(v.alL!=null&&v.alB!=null?v.alL+v.alB:null)+'</td><td class="r">'+W(v.alB!=null?v.alB*0.1:null)+'</td></tr></table>'
+      +'<p class="rnote">'+(v.vinc?'총액에 건물분 부가세 포함: 건물 공급가액 = 총액 × 건물 기준가액 ÷ (토지 기준가액 + 건물 기준가액 × 1.1)':'건물 공급가액 = 공급가액 합계 × 건물 기준가액 ÷ (토지 + 건물 기준가액)')+'</p>';
+    if(hasCt){body+='<h4>5. 실지거래가액 인정 여부 (30% 판정)</h4><table><tr><th>계약서상 건물가액</th><th>안분계산 건물가액</th><th>차이율</th><th>판정</th></tr><tr><td class="r">'+W(v.cB)+'</td><td class="r">'+W(v.alB)+'</td><td class="r">'+(diff!=null?(diff*100).toFixed(2)+'%':'-')+'</td><td class="c">'+esc(v.how2.replace(/^.*?→\s*/,''))+'</td></tr></table>'
+      +(v.exc!=='none'?'<p class="rnote">시행령 §64② 예외 해당: '+(v.exc==='law'?'다른 법령에 따라 토지·건물 가액을 구분한 경우':'건물 철거 후 토지만 사용하는 경우')+'</p>':'')}
+    const fb=v.final;body+='<h4>'+(hasCt?'6':'5')+'. 결론</h4><div class="concl"><span>건물분 공급가액 (부가가치세 과세표준)<br><span class="rnote">'+esc(v.how2)+'</span></span><b>'+W(fb)+' 원</b></div>'
+      +'<table><tr><th>건물분 부가가치세</th><td class="r">'+W(fb!=null?fb*0.1:null)+' 원</td><th>토지분 공급가액(면세)</th><td class="r">'+W(fb!=null&&v.sup?(v.vinc?v.sup-fb*1.1:v.sup-fb):null)+' 원</td></tr></table>';
+    body+='<h4>근거 법령</h4><ol><li>부가가치세법 제29조제9항 (토지와 건물 등을 함께 공급하는 경우 공급가액)</li><li>부가가치세법 시행령 제64조 (안분계산 방법, 30% 판정 예외)</li>'+(/고시 제2025-26호/.test(v.basis||'')?'<li>국세청 고시 제2025-26호 「토지와 건물 등의 가액구분이 불분명한 경우 과세표준 안분계산방법」 제2조</li>':'')+'<li>소득세법 제99조제1항제1호 가목·나목 (토지·건물 기준시가)</li><li>국세청 건물 기준시가 계산방법 고시 제2026-39호</li></ol>';
+  }else{
+    body+='<h4>1. 물건의 표시</h4>'+obj;
+    body+='<h4>2. 결론</h4><div class="concl"><span>'+esc(c.conclLabel||'')+'</span><b>'+W(c.concl)+' 원</b></div>';
+    if(c.land!=null&&c.kind!=='notice'&&c.kind!=='house')body+='<h4>3. 토지 기준시가</h4>'+landCalc;
+    if(c.bld!=null&&c.kind==='split')body+='<h4>4. 건물 기준시가</h4>'+bldCalc;
+    body+='<h4>계산 내역</h4><table><tr><th style="width:20%">단계</th><th>계산식</th><th style="width:20%">금액·값</th></tr>'+c.rows.filter(r=>!/^└/.test(strip(r[0]))).map(r=>'<tr><td>'+esc(strip(r[0]))+'</td><td>'+esc(strip(r[1]))+'<div class="rnote">'+esc(strip(r[3]))+'</div></td><td class="r">'+esc(strip(r[2]))+'</td></tr>').join('')+'</table>';
+  }
+  const title=c.pu==='vat'?'토지·건물 공급가액 안분 계산서':'부동산 평가 계산서';
+  return '<h1>'+title+'</h1><p class="rsub">'+esc(S.label||'')+(unit?' '+esc(unit):'')+' · 작성일 '+td+'</p>'+body
+    +'<p class="rnote" style="margin-top:14px">자료: 건축물대장(국토교통부), 토지특성·대지권등록정보·공동주택가격(국토교통부 브이월드), 실거래가(국토교통부). 공부상 자료와 다를 경우 공부가 우선합니다.</p>'
+    +'<div class="rfoot"><img src="logo.png" alt="해신세무회계"><div>작성 · 세무사 박철희<br>'+td+'</div></div>'}
+function openRep(){if(!S.ctx)return;$('repDoc').innerHTML=repBuild();$('repMsg').textContent='';const d=$('repDlg');if(d.showModal)d.showModal();else d.setAttribute('open','')}
+window.openRep=openRep;$('repBtn').addEventListener('click',openRep);$('repClose').addEventListener('click',()=>$('repDlg').close());
+$('repPrint').addEventListener('click',()=>{const old=document.title;const c=S.ctx||{};document.title=(c.pu==='vat'?'안분계산서_':'평가계산서_')+(S.label||'').replace(/\s+/g,'')+(S.ho?'_'+S.ho+'호':'');window.print();setTimeout(()=>{document.title=old},500)});
+$('repCopy').addEventListener('click',async()=>{const el=$('repDoc');const css='<style>table{border-collapse:collapse}th,td{border:1px solid #999;padding:4px 6px;font-size:10pt}th{background:#eef2f7}h1{font-size:16pt;text-align:center}h4{font-size:11pt;margin:12px 0 4px}</style>';
+  const html=css+el.innerHTML.replace(/<img[^>]*>/g,'');try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([el.innerText],{type:'text/plain'})})]);$('repMsg').textContent='복사됨 — 엑셀·한글·메일에 붙여넣기'}catch(e){const r=document.createRange();r.selectNodeContents(el);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);document.execCommand('copy');sel.removeAllRanges();$('repMsg').textContent='복사됨'}});
 purposeUi();
 }
 </script>
