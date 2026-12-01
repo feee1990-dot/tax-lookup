@@ -637,8 +637,8 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;
       alL=(vinc?sup-alB*1.1:sup-alB);add('토지 공급가액 (안분)',vinc?'총액 − 건물 공급가액 − 부가세':'합계 − 건물 공급가액',won(alL),'토지는 면세(부가세법 §26①14)')}
     let final=alB,how2='안분계산 (가액 구분 불분명)';
     if(cB!=null&&cL!=null){
-      const diff=alB?Math.abs(cB-alB)/alB:null;
-      add('계약서 구분 가액','토지 '+fmt(cL)+' / 건물 '+fmt(cB),diff!=null?'안분가액 대비 '+(Math.round(diff*1e4)/100)+'% 차이':'-','부가세법 §29⑨ 본문: 실지거래가액 원칙');
+      const dB=alB?Math.abs(cB-alB)/alB:null,dL=alL?Math.abs(cL-alL)/alL:null;const diff=dB==null&&dL==null?null:Math.max(dB||0,dL||0);
+      add('계약서 구분 가액','토지 '+fmt(cL)+' / 건물 '+fmt(cB),diff!=null?'차이 토지 '+((dL||0)*100).toFixed(2)+'% · 건물 '+((dB||0)*100).toFixed(2)+'%':'-','부가세법 §29⑨ 본문: 실지거래가액 원칙');
       if(exc!=='none'){final=cB;how2='계약서 가액 인정 — '+(exc==='law'?'다른 법령에 따라 가액 구분':'건물 철거 후 토지만 사용');add('30% 예외','시행령 §64② 해당',won(cB),'부가세법 §29⑨2 단서')}
       else if(diff==null){final=cB;how2='계약서 가액 (안분가액 계산 불가 — 30% 판정 못 함)'}
       else if(diff>=0.3){final=alB;how2='30% 이상 차이 → 안분가액 적용';add('30% 판정','차이 '+(Math.round(diff*1e4)/100)+'% ≥ 30%',won(alB),'부가세법 §29⑨2')}
@@ -735,7 +735,7 @@ function repBuild(){const c=S.ctx;if(!c)return '';const t=S.title||{};const v=S.
       +'<tr><td class="c">건물</td><td class="r">'+W(B)+'</td><td class="r">'+P(v.ratio)+'</td><td class="r">'+W(v.alB)+'</td><td class="r">'+W(v.alB!=null?v.alB*0.1:null)+'</td></tr>'
       +'<tr class="tot"><td class="c">합계</td><td class="r">'+W(tot)+'</td><td class="r">100.00%</td><td class="r">'+W(v.alL!=null&&v.alB!=null?v.alL+v.alB:null)+'</td><td class="r">'+W(v.alB!=null?v.alB*0.1:null)+'</td></tr></table>'
       +'<p class="rnote">'+(v.vinc?'총액에 건물분 부가세 포함: 건물 공급가액 = 총액 × 건물 기준가액 ÷ (토지 기준가액 + 건물 기준가액 × 1.1)':'건물 공급가액 = 공급가액 합계 × 건물 기준가액 ÷ (토지 + 건물 기준가액)')+'</p>';
-    if(hasCt){body+='<h4>5. 실지거래가액 인정 여부 (30% 판정)</h4><table><tr><th>계약서상 건물가액</th><th>안분계산 건물가액</th><th>차이율</th><th>판정</th></tr><tr><td class="r">'+W(v.cB)+'</td><td class="r">'+W(v.alB)+'</td><td class="r">'+(diff!=null?(diff*100).toFixed(2)+'%':'-')+'</td><td class="c">'+esc(v.how2.replace(/^.*?→\s*/,''))+'</td></tr></table>'
+    if(hasCt){const dl=v.alL?Math.abs(v.cL-v.alL)/v.alL:null,db=v.alB?Math.abs(v.cB-v.alB)/v.alB:null;const pc=x=>x==null?'-':(x*100).toFixed(2)+'%';const j=x=>x==null?'-':(x>=0.3?'30% 이상':'30% 미만');body+='<h4>5. 실지거래가액 인정 여부 (30% 판정 — 토지·건물 양쪽)</h4><table><tr><th>구분</th><th>계약서상 가액</th><th>안분계산 가액</th><th>차이율</th><th>판정</th></tr><tr><td class="c">토지</td><td class="r">'+W(v.cL)+'</td><td class="r">'+W(v.alL)+'</td><td class="r">'+pc(dl)+'</td><td class="c">'+j(dl)+'</td></tr><tr><td class="c">건물</td><td class="r">'+W(v.cB)+'</td><td class="r">'+W(v.alB)+'</td><td class="r">'+pc(db)+'</td><td class="c">'+j(db)+'</td></tr><tr class="tot"><td class="c">결과</td><td colspan="4">'+esc(v.how2)+' (어느 한쪽이라도 30% 이상이면 안분)</td></tr></table>'
       +(v.exc!=='none'?'<p class="rnote">시행령 §64② 예외 해당: '+(v.exc==='law'?'다른 법령에 따라 토지·건물 가액을 구분한 경우':'건물 철거 후 토지만 사용하는 경우')+'</p>':'')}
     const fb=v.final;body+='<h4>'+(hasCt?'6':'5')+'. 결론</h4><div class="concl"><span>건물분 공급가액 (부가가치세 과세표준)<br><span class="rnote">'+esc(v.how2)+'</span></span><b>'+W(fb)+' 원</b></div>'
       +'<table><tr><th>건물분 부가가치세</th><td class="r">'+W(fb!=null?fb*0.1:null)+' 원</td><th>토지분 공급가액(면세)</th><td class="r">'+W(fb!=null&&v.sup?(v.vinc?v.sup-fb*1.1:v.sup-fb):null)+' 원</td></tr></table>';
@@ -748,7 +748,7 @@ function repBuild(){const c=S.ctx;if(!c)return '';const t=S.title||{};const v=S.
     const a=S.alloc;if(c.pu==='trans'&&a){const tot=a.L+a.B;body+='<h4>토지·건물 양도가액 안분</h4><table><tr><th>구분</th><th>기준가액</th><th>비율</th><th>안분 양도가액</th>'+(a.cL!=null?'<th>구분 기재 가액</th><th>차이율</th>':'')+'<th>적용 양도가액</th></tr>'
       +[['토지',a.L,a.alL,a.cL,a.fL],['건물',a.B,a.alB,a.cB,a.fB]].map(([n,bv,av,cv,fv])=>'<tr><td class="c">'+n+'</td><td class="r">'+W(bv)+'</td><td class="r">'+P(bv/tot)+'</td><td class="r">'+W(av)+'</td>'+(a.cL!=null?'<td class="r">'+W(cv)+'</td><td class="r">'+(av?(Math.abs(cv-av)/av*100).toFixed(2)+'%':'-')+'</td>':'')+'<td class="r">'+W(fv)+'</td></tr>').join('')
       +'<tr class="tot"><td class="c">합계</td><td class="r">'+W(tot)+'</td><td class="r">100.00%</td><td class="r">'+W(a.T)+'</td>'+(a.cL!=null?'<td class="r">'+W(a.cL+a.cB)+'</td><td></td>':'')+'<td class="r">'+W(a.fL+a.fB)+'</td></tr></table>'
-      +'<p class="rnote">'+esc(a.how)+' · '+esc(a.how2)+'</p><ol><li>소득세법 제100조제2항·제3항 (토지·건물 가액 구분, 30% 판정)</li><li>소득세법 시행령 제166조제6항·제8항 (부가가치세법 시행령 제64조제1항 준용, 30% 예외)</li></ol>'}
+      +'<p class="rnote">'+esc(a.how)+' · '+esc(a.how2)+(a.cL!=null?' (토지·건물 어느 한쪽이라도 30% 이상이면 안분)':'')+'</p><ol><li>소득세법 제100조제2항·제3항 (토지·건물 가액 구분, 30% 판정)</li><li>소득세법 시행령 제166조제6항·제8항 (부가가치세법 시행령 제64조제1항 준용, 30% 예외)</li></ol>'}
     body+='<h4>계산 내역</h4><table><tr><th style="width:20%">단계</th><th>계산식</th><th style="width:20%">금액·값</th></tr>'+c.rows.filter(r=>!/^└/.test(strip(r[0]))).map(r=>'<tr><td>'+esc(strip(r[0]))+'</td><td>'+esc(strip(r[1]))+'<div class="rnote">'+esc(strip(r[3]))+'</div></td><td class="r">'+esc(strip(r[2]))+'</td></tr>').join('')+'</table>';
   }
   const title=c.pu==='vat'?'토지·건물 공급가액 안분 계산서':'부동산 평가 계산서';
