@@ -18,6 +18,9 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
 h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0 0 6px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+.brand img{height:44px;width:auto;display:none}
+.byline{font-size:14px;opacity:.75;margin:0 0 6px;letter-spacing:.02em}
 h2{font-size:20px;margin:30px 0 10px}
 p.sub{color:var(--mute);margin:0 0 18px}
 .grid{display:grid;gap:10px;align-items:end}
@@ -72,7 +75,8 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
 </head>
 <body>
 <div class="band">
-  <h1>부동산 평가 조회기</h1>
+  <div class="brand"><img id="logo" src="logo.png" alt="로고" onload="this.style.display='block'"><h1>부동산 평가 조회기</h1></div>
+  <p class="byline">by 박철희 세무사</p>
   <p class="sub">주소·호수·평가기준일·목적을 넣고 조회를 누르면 평가액이 맨 위에 나옵니다.</p>
 
   <form id="f" class="grid g-main">
