@@ -356,11 +356,13 @@ async function run(pnu,label){
   const t=r.title.find(x=>!dong||digits(x.dongNm)===digits(dong))||r.title[0]||{};
   const lp=r.land[0]||{};S.jimok=((lp.jibun||'').trim().match(/([가-힣]+)$/)||['',''])[1];
   Object.assign(S,{title:t,own,pub,sOwn,sPub,ex,land:r.land,use:(own[0]&&own[0].mainPurpsCdNm)||t.mainPurpsCdNm||'',etcUse:(own[0]&&own[0].etcPurps)||t.etcPurps||'',strct:(own[0]&&own[0].strctCdNm)||t.strctCdNm||''});
-  $('area').value=ho?Math.round((sOwn+sPub)*1e4)/1e4:'';
+  S.coll=(r.expos||[]).length>0||/집합/.test(t.regstrKindCdNm||'');S.genNote='';
+  $('area').value=S.coll?(ho?Math.round((sOwn+sPub)*1e4)/1e4:''):(r.title.length&&t.totArea?+t.totArea:'');
   const lcs=(r.landChar||[]).slice().sort((a,b)=>String(b.lastUpdtDt||'').localeCompare(String(a.lastUpdtDt||'')));const lc=lcs[0]||{};S.lc=lc;
   if(lc.pblntfPclnd){$('lp').value=lc.pblntfPclnd;$('lpYear').value=lc.stdrYear||''}else{$('lp').value=lp.jiga||'';$('lpYear').value=lp.gosi_year||''}
   if(lc.lndcgrCodeNm)S.jimok=lc.lndcgrCodeNm;
-  if(!r.title.length&&lc.lndpclAr)$('landShare').value=lc.lndpclAr;
+  if((!r.title.length||!S.coll)&&lc.lndpclAr)$('landShare').value=lc.lndpclAr;
+  if(r.title.length&&!S.coll){S.genNote='일반건축물(집합건물 아님): 토지는 필지 전체 '+(lc.lndpclAr?fmt(+lc.lndpclAr)+'㎡':'')+', 건물은 연면적 '+(t.totArea?fmt(+t.totArea)+'㎡':'')+(r.title.length>1?' — 한 필지에 건물 '+r.title.length+'동: 동 입력 확인':'')}
   let hp='',hpNote='';const dg=x=>digits(x);
   if((r.apt||[]).length){const m=r.apt.filter(a=>dg(a.hoNm)===dg(ho)&&(!dong||!dg(a.dongNm)||dg(a.dongNm)===dg(dong)));const a0=m[0];S.aptRow=a0||null;if(a0){hp=a0.pblntfPc||a0.housePc||'';hpNote='공동주택가격 '+(a0.stdrYear||'')+' '+(a0.dongNm||'')+' '+(a0.hoNm||'')}}
   if(!hp&&(r.house||[]).length){const h0=r.house[0];hp=h0.housePc||h0.pblntfPc||'';hpNote='개별주택가격 '+(h0.stdrYear||'')}
@@ -372,7 +374,7 @@ async function run(pnu,label){
         S.lda={rate:x.ldaQotaRate,ar,fa,dt:x.lastUpdtDt,dong:x.buldDongNm,ho:x.buldHoNm,n:m.length};log('대지권등록부: '+x.ldaQotaRate+' → '+ar+'㎡','ok')}}
     else log('대지권등록부: 해당 호 없음 ('+all.length+'건 조회)'+(all.length?'':' 응답: '+(S.nedLast||'')),'warn')}catch(e){log('대지권등록부: '+e.message,'warn')}}
   const sum=[['건물명',t.bldNm||'-'],['주용도',S.use||'-'],['구조',S.strct||'-'],['사용승인일',fmtDay(t.useAprDay)],['연면적㎡',t.totArea?fmt(+t.totArea):'-'],['호수',t.hoCnt||'-'],
-    ['전유면적㎡',ho?fmt(sOwn):'호 미입력'],['공용면적㎡',ho?fmt(sPub):'호 미입력'],['대지면적㎡',t.platArea?fmt(+t.platArea):'-'],['대지권 면적㎡',S.lda?fmt(S.lda.ar)+' ('+S.lda.rate+')':(ho?'조회 안 됨':'-')],['지목',S.jimok||'-'],['필지 면적㎡',lc.lndpclAr?fmt(+lc.lndpclAr):'-'],['용도지역',lc.prposArea1Nm||'-'],['개별공시지가 원/㎡',$('lp').value?(+$('lp').value).toLocaleString('ko-KR')+' ('+($('lpYear').value||'?')+')':'-'],['주택 공시가격',hp?(+hp).toLocaleString('ko-KR')+'원':'-']];
+    ['전유면적㎡',ho?fmt(sOwn):'호 미입력'],['공용면적㎡',ho?fmt(sPub):'호 미입력'],['대지면적㎡',t.platArea?fmt(+t.platArea):'-'],['대지권 면적㎡',S.lda?fmt(S.lda.ar)+' ('+S.lda.rate+')':(!S.coll&&r.title.length?'일반건물(필지 전체)':ho?'조회 안 됨':'-')],['지목',S.jimok||'-'],['필지 면적㎡',lc.lndpclAr?fmt(+lc.lndpclAr):'-'],['용도지역',lc.prposArea1Nm||'-'],['개별공시지가 원/㎡',$('lp').value?(+$('lp').value).toLocaleString('ko-KR')+' ('+($('lpYear').value||'?')+')':'-'],['주택 공시가격',hp?(+hp).toLocaleString('ko-KR')+'원':'-']];
   $('summary').innerHTML=sum.map(([a,b])=>'<div><b>'+esc(a)+'</b><span>'+esc(b)+'</span></div>').join('');
   $('detailOut').innerHTML='<h2 style="font-size:17px">표제부</h2>'+table(r.title,['bldNm','dongNm','mainPurpsCdNm','etcPurps','strctCdNm','grndFlrCnt','ugrndFlrCnt','platArea','archArea','totArea','useAprDay','pmsDay','hhldCnt','hoCnt','regstrKindCdNm'],'tbl-title')
     +'<h2 style="font-size:17px">총괄표제부</h2>'+table(r.recap,['bldNm','mainPurpsCdNm','platArea','totArea','bcRat','vlRat','useAprDay','hhldCnt','hoCnt'],'tbl-recap')
@@ -505,6 +507,7 @@ function calc(){fmtMoneyAll();
   add('평가기준일·목적',esc(base),esc($('purpose').selectedOptions[0].text),'');
   if(NL.yes&&!np&&$('kind').value==='auto')add('⚠ 일괄고시 대상 가능성','<b>'+esc(NL.why)+'</b>','홈택스 고시 단가 필요','소득세법 시행령 §164⑩ / 상증법 시행령 §50③. 고시 대상이면 아래 토지+건물 계산은 참고용');
   const lpy=num($('lpYear').value),by=+(base||'').slice(0,4);if(lpv!=null&&lpy&&by&&lpy<by)add('⚠ 공시지가 연도','적용 공시지가가 '+lpy+'년 값, 평가기준일은 '+by+'년','확인 필요','토지특성 링크(브이월드)로 평가기준일 현재 고시값 확인');
+  if(S.genNote)add('면적 기준',esc(S.genNote),'','건물 기준시가 계산방법 고시: 면적은 연면적(집합건물은 전용+공용) / 토지는 소득세법 §99①1가');
   if(S.lda)add('대지권 면적 출처','대지권등록부 '+esc((S.lda.dong||'')+' '+(S.lda.ho||''))+' 대지권비율 '+esc(S.lda.rate)+(S.lda.fa?' × 필지면적 '+fmt(S.lda.fa)+'㎡':''),fmt(S.lda.ar)+'㎡','브이월드 국가중점(대지권등록정보, 기준일 '+esc(S.lda.dt||'-')+'). 여러 필지에 대지권이 있으면 이 필지분만 반영 — 등기부로 확인');
   if(S.hpNote&&kind==='house')add('주택 공시가격 출처',esc(S.hpNote),'','브이월드 국가중점(부동산 가격공시)');
   if(S.lc&&S.lc.pblntfPclnd)add('공시지가 출처','토지특성 '+esc(S.lc.stdrYear||'')+'년 / 필지 '+fmt(+S.lc.lndpclAr||0)+'㎡ / '+esc(S.lc.lndcgrCodeNm||'')+' / '+esc(S.lc.prposArea1Nm||''),'','브이월드 국가중점(토지특성정보)');
@@ -603,7 +606,7 @@ function calc(){fmtMoneyAll();
   const miss=[];const need=(k,txt,act)=>miss.push({k,txt,act});
   if(concl==null||(NL.yes&&!np&&$('kind').value==='auto')){
     if(NL.yes&&!np&&$('kind').value==='auto')need('nPrice','홈택스 오피스텔·상업용 건물 고시 단가 (㎡당)','hometax');
-    if(concl==null&&!(NL.yes&&!np&&$('kind').value==='auto')){if(kind==='split'&&ls==null)need('landShare','대지권 면적 (자동 조회 실패 — 등기부·대지권등록부 확인)','');if(kind==='land'&&ls==null)need('landShare','토지 면적 (토지대장)','');
+    if(concl==null&&!(NL.yes&&!np&&$('kind').value==='auto')){if(kind==='split'&&ls==null)need(S.coll&&!S.ho?'ho':'landShare',S.coll&&!S.ho?'호수 (집합건물 — 호를 넣어야 전유면적·대지권 조회)':'대지권 면적 (자동 조회 실패 — 등기부·대지권등록부 확인)','');if(kind==='land'&&ls==null)need('landShare','토지 면적 (토지대장)','');
       if(kind==='house'&&!hp)need('hPrice','주택 공시가격 (부동산공시가격알리미)','');if(lpv==null&&kind!=='notice'&&kind!=='house')need('lp','개별공시지가','');
       if((kind==='split'||pu==='vat')&&f.some(v=>v==null))need('bStr','건물 지수 (구조·용도·위치·잔가율)','');if(pu==='vat'&&ls==null&&!(num($('apLand').value)&&num($('apBld').value)))need('landShare','대지권 면적 (자동 조회 실패 — 등기부·대지권등록부 확인)','');if(pu==='vat'&&!num($('supply').value))need('supply','토지·건물 일괄 공급가액','')}}
   const incomplete=concl==null||(miss.some(m=>m.k==='nPrice')&&!conclLabel.startsWith('시가'));
