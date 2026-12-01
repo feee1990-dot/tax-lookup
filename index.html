@@ -221,6 +221,14 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
       </div>
       <p class="note">양도일은 위 평가기준일로 봅니다. 조정대상지역 자동 판단은 2026-07-01 기준 지정 목록(서울 25개 구, 경기 과천·광명·성남 분당·수정·중원·수원 영통·장안·팔달·안양 동안·용인 수지·기흥·의왕·하남·화성 동탄·구리)으로 하며, 지정·해제가 수시로 바뀌므로 양도일 현재 국토교통부 고시를 다시 확인해야 합니다.</p>
     </fieldset>
+    <fieldset id="acqBox"><legend>취득 당시 기준시가 (양도 — 환산취득가액·취득가액 안분용)</legend>
+      <div class="grid g-4">
+        <div><label for="acqDate">취득일</label><input id="acqDate" type="date"></div>
+        <div><label for="acqNotice">취득 당시 홈택스 고시 단가 (원/㎡, 일괄고시 건물만)</label><input id="acqNotice" inputmode="numeric"></div>
+        <div style="align-self:end"><button type="button" id="acqGo" class="sm">취득 당시 조회</button></div>
+      </div>
+      <div id="acqOut" class="note"></div>
+    </fieldset>
     <fieldset id="vatBox"><legend id="vatLegend">토지·건물 가액 안분</legend>
       <div class="grid g-4">
         <div><label for="supply" id="supplyLbl">토지·건물 일괄 공급가액 (원)</label><input id="supply" inputmode="numeric"></div>
@@ -391,7 +399,7 @@ const raw=(t,o)=>'<details><summary>'+esc(t)+' 원자료</summary><pre>'+esc(JSO
 async function run(pnu,label){
   const p={sgg:pnu.slice(0,5),bjd:pnu.slice(5,10),plat:pnu[10]==='2'?'1':'0',bun:pnu.slice(11,15),ji:pnu.slice(15,19)};
   const dong=$('dong').value.trim(),ho=$('ho').value.trim();
-  S.cplx=null;S.aptRow=null;S.userPick=null;$('ctYn').value='n';['landShare','nPrice','nDate','hPrice','deposit','rent','supply','apLand','apBld','ctLand','ctBld','mv','mvDate','share','secDebt','secMax','secJs'].forEach(id=>{$(id).value=''});$('bAdj').value='';S.lc=null;S.hpNote='';S.rt=[];S.match=[];
+  S.cplx=null;S.aptRow=null;S.userPick=null;S.acq=null;$('acqOut').textContent='';$('ctYn').value='n';['landShare','nPrice','nDate','hPrice','deposit','rent','supply','apLand','apBld','ctLand','ctBld','mv','mvDate','share','secDebt','secMax','secJs','acqDate','acqNotice'].forEach(id=>{$(id).value=''});$('bAdj').value='';S.lc=null;S.hpNote='';S.rt=[];S.match=[];
   $('bUseSel').dataset.manual='';Object.assign(S,{pnu,label,p,dong,ho,umd:(label.match(/(\S+(동|리|가))\s+(산\s*)?\d/)||[])[1]||''});
   log('필지: '+label+' / PNU '+pnu,'ok');
   const by=+($('baseDate').value||'').slice(0,4)||new Date().getFullYear();
@@ -475,7 +483,7 @@ function nedLinks(){
     ['link-house','개별주택가격 '+y+'년',b+'getIndvdHousingPriceAttr?stdrYear='+y+pn+k]];
   $('nedLinks').innerHTML=L.map(([id,t,u])=>'<li><a id="'+id+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(t)+'</a></li>').join('');
 }
-function purposeUi(){const pu=$('purpose').value;const bl=document.querySelector('label[for=baseDate]');if(bl)bl.textContent=pu==='vat'?'공급계약일':pu==='trans'?'양도일 (평가기준일)':'평가기준일';$('homeBox').classList.toggle('hidden',pu!=='trans');$('rentBox').classList.toggle('hidden',!(pu==='gift'||pu==='inh'));$('adjBox').classList.toggle('hidden',pu==='vat');document.querySelectorAll('.secOnly').forEach(e=>e.classList.toggle('hidden',!(pu==='gift'||pu==='inh')));$('vatBox').classList.toggle('hidden',!(pu==='vat'||pu==='trans'));const tr=pu==='trans';$('vatLegend').textContent=tr?'토지·건물 양도가액 안분 (구분 불분명·30% 판정)':'부가세 안분 — 토지·건물 공급가액';$('supplyLbl').textContent=tr?'토지·건물 일괄 양도가액 (원, 비우면 위 실지거래가액)':'토지·건물 일괄 공급가액 (원)';document.querySelectorAll('.vatOnly').forEach(e=>e.classList.toggle('hidden',tr));$('excLbl').textContent=tr?'30% 판정 예외 (소득세법 시행령 §166⑧)':'30% 판정 예외 (부가세법 시행령 §64②)';$('allocNote').textContent=tr?'양도가액 안분은 양도 당시 기준시가 기준입니다(소득세법 §100②, 시행령 §166⑥ → 부가세법 시행령 §64① 준용). 취득가액 안분(취득 당시 기준시가)과 여러 필지 일괄양도는 양도세 계산기에서 다룹니다.':'';const y=$('ctYn').value==='y';document.querySelectorAll('.ctOnly').forEach(e=>e.classList.toggle('hidden',!y))}
+function purposeUi(){const pu=$('purpose').value;const bl=document.querySelector('label[for=baseDate]');if(bl)bl.textContent=pu==='vat'?'공급계약일':pu==='trans'?'양도일 (평가기준일)':'평가기준일';$('homeBox').classList.toggle('hidden',pu!=='trans');$('rentBox').classList.toggle('hidden',!(pu==='gift'||pu==='inh'));$('adjBox').classList.toggle('hidden',pu==='vat');document.querySelectorAll('.secOnly').forEach(e=>e.classList.toggle('hidden',!(pu==='gift'||pu==='inh')));$('vatBox').classList.toggle('hidden',!(pu==='vat'||pu==='trans'));$('acqBox').classList.toggle('hidden',pu!=='trans');const tr=pu==='trans';$('vatLegend').textContent=tr?'토지·건물 양도가액 안분 (구분 불분명·30% 판정)':'부가세 안분 — 토지·건물 공급가액';$('supplyLbl').textContent=tr?'토지·건물 일괄 양도가액 (원, 비우면 위 실지거래가액)':'토지·건물 일괄 공급가액 (원)';document.querySelectorAll('.vatOnly').forEach(e=>e.classList.toggle('hidden',tr));$('excLbl').textContent=tr?'30% 판정 예외 (소득세법 시행령 §166⑧)':'30% 판정 예외 (부가세법 시행령 §64②)';$('allocNote').textContent=tr?'양도가액 안분은 양도 당시 기준시가 기준입니다(소득세법 §100②, 시행령 §166⑥ → 부가세법 시행령 §64① 준용). 취득가액 안분(취득 당시 기준시가)과 여러 필지 일괄양도는 양도세 계산기에서 다룹니다.':'';const y=$('ctYn').value==='y';document.querySelectorAll('.ctOnly').forEach(e=>e.classList.toggle('hidden',!y))}
 
 
 const IDX_VER='국세청 건물 기준시가 계산방법 고시 제2026-39호(2026.1.1. 시행)',IDX_YEAR=2026;
@@ -620,6 +628,18 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;
           else{fL=cL;fB=cB;how2='30% 미만 → 구분 기재 가액 인정'}}
         add('토지·건물 양도가액 결론','토지 '+fmt(Math.round(fL))+' / 건물 '+fmt(Math.round(fB)),esc(how2),'공통 양도비용은 자산 가액 비율로 안분(§100② 후단)');
         S.alloc={T,L,B,alL,alB,cL,cB,diff,fL,fB,how,how2,exc}}}
+    if(S.acq){const A=S.acq;const t=S.title||{};const built=+(String(t.useAprDay||t.pmsDay||'').slice(0,4))||null;const bb=BBASE[A.y]||null;
+      let aLand=A.lp&&ls?A.lp*ls:null,aBld=null,aStd=null,how='';
+      if(bb&&f[1]!=null&&f[2]!=null&&area&&built){const li=locIdx(A.lp||0)/100;const g=resGroup(S.strct||'');const rr=Math.max(0.1,1-RES_RATE[g]*Math.max(0,A.y-built));const pm=Math.floor(bb*f[1]*f[2]*li*rr/1000)*1000;aBld=pm*area;
+        add('취득 당시 건물','㎡당 '+fmt(bb)+'('+A.y+' 고시) × '+f[1]+' × '+f[2]+' × 위치 '+li+' × 잔가율 '+(Math.round(rr*1e4)/1e4)+' = '+fmt(pm)+'원 × '+fmt(area)+'㎡',won(aBld),'건물신축가격기준액은 '+A.y+'년 고시(법제처 연혁 확인). 구조·용도·위치지수 표는 2026 고시 표 사용 — 해당 연도 원문 대조 필요'+(A.y<built?' · 취득일이 사용승인 전(신축 취득 여부 확인)':''))}
+      else add('취득 당시 건물','-',bb?'계산 불가':'건물신축가격기준액 미등록',bb?'지수·면적·사용승인일 필요':A.y+'년 기준액은 조회기에 없음(2014년 이전·2024년) — 해당 연도 고시 확인 후 직접 계산');
+      if(aLand!=null)add('취득 당시 토지','공시지가 '+fmt(A.lp)+'원/㎡('+A.lpY+') × '+fmt(ls)+'㎡',won(aLand),'취득일 현재 고시된 공시지가(5월 말 공시 기준으로 연도 판단 — 실제 공시일 확인)');
+      const np2=num($('acqNotice').value);
+      if(np2&&area){aStd=np2*area;how='일괄고시 단가 '+fmt(np2)+' × '+fmt(area)+'㎡'}else if(A.hp){aStd=A.hp;how='주택 공시가격 '+A.hpY+'년'}else if(aLand!=null&&aBld!=null){aStd=aLand+aBld;how='토지 + 건물'}else if(aLand!=null&&!(S.title&&S.title.mgmBldrgstPk)){aStd=aLand;how='토지'}
+      add('취득 당시 기준시가',esc(how||'산정 불가')+' (취득일 '+esc(A.date)+')',won(aStd),'소득세법 §99① / 주택가격은 4월 말 공시 기준으로 연도 판단');
+      if(aStd&&std){const sale=num($('sale').value)||num($('supply').value);add('기준시가 비율','취득 ÷ 양도 = '+won(aStd)+' ÷ '+won(std),(Math.round(aStd/std*1e6)/1e4)+'%','');
+        if(sale)add('참고: 환산취득가액','양도가액 '+fmt(sale)+' × 취득 기준시가 ÷ 양도 기준시가',won(Math.floor(sale*aStd/std)),'소득세법 §114⑦ / 시행령 §176의2②2·③3 — 취득 실가 확인 불가 시(매매사례·감정가액 다음 순서). 주택가격 최초 공시 전 취득 주택은 취득 기준시가를 시행령 §164⑦로 계산')}
+      S.acqRes={aLand,aBld,aStd,how}}
     add('양도세 적용','양도·취득 당시 기준시가 (새 고시 전이면 직전 고시)',won(std),'소득세법 §99① / 시행령 §164③');
     const isHouse=kind==='house'||/아파트|다세대|연립|단독|다가구|다중주택|오피스텔/.test((S.use||'')+' '+(S.etcUse||''));
     if(isHouse){
@@ -729,7 +749,7 @@ function renderHist(){const h=getHist();$('histCnt').textContent=h.length?'('+h.
 $('histClear').addEventListener('click',()=>{localStorage.removeItem(HK);renderHist()});renderHist();
 $('goManual').addEventListener('click',()=>start(async()=>{const b=digits($('bjd').value);if(b.length!==10)throw new Error('법정동코드는 10자리입니다.');
   const pnu=b+($('san').value.trim()?'2':'1')+digits($('bun').value).padStart(4,'0')+digits($('ji').value||'0').padStart(4,'0');await run(pnu,'직접 입력 '+b+' '+$('bun').value+'-'+($('ji').value||'0'))}));
-const MONEY=['secDebt','secMax','secJs','nPrice','hPrice','lp','bBase','mv','deposit','rent','sale','supply','apLand','apBld','ctLand','ctBld'];
+const MONEY=['acqNotice','secDebt','secMax','secJs','nPrice','hPrice','lp','bBase','mv','deposit','rent','sale','supply','apLand','apBld','ctLand','ctBld'];
 function commaFmt(el){const raw=String(el.value||'');if(!raw)return;const neg=raw.trim().startsWith('-');const d=raw.replace(/[^0-9]/g,'');if(!d){return}const f=(neg?'-':'')+(+d).toLocaleString('ko-KR');if(f===raw)return;
   const right=raw.length-(el.selectionEnd??raw.length);el.value=f;try{if(document.activeElement===el){const p=Math.max(0,f.length-right);el.setSelectionRange(p,p)}}catch(e){}}
 function fmtMoneyAll(){MONEY.forEach(id=>{const el=$(id);if(el)commaFmt(el)})}
@@ -811,6 +831,16 @@ window.openRep=openRep;$('ctYn').addEventListener('change',()=>{purposeUi();calc
 $('repPrint').addEventListener('click',()=>{const old=document.title;const c=S.ctx||{};document.title=(c.pu==='vat'?'안분계산서_':'평가계산서_')+(S.label||'').replace(/\s+/g,'')+(S.ho?'_'+S.ho+'호':'');window.print();setTimeout(()=>{document.title=old},500)});
 $('repCopy').addEventListener('click',async()=>{const el=$('repDoc');const css='<style>table{border-collapse:collapse}th,td{border:1px solid #999;padding:4px 6px;font-size:10pt}th{background:#eef2f7}h1{font-size:16pt;text-align:center}h4{font-size:11pt;margin:12px 0 4px}</style>';
   const html=css+el.innerHTML.replace(/<img[^>]*>/g,'');try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([el.innerText],{type:'text/plain'})})]);$('repMsg').textContent='복사됨 — 엑셀·한글·메일에 붙여넣기'}catch(e){const r=document.createRange();r.selectNodeContents(el);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);document.execCommand('copy');sel.removeAllRanges();$('repMsg').textContent='복사됨'}});
+
+const BBASE={2015:650000,2016:650000,2017:670000,2018:690000,2019:710000,2020:730000,2021:740000,2022:780000,2023:820000,2025:850000,2026:860000};
+async function acqLookup(){const d=$('acqDate').value;if(!d){$('acqOut').textContent='취득일을 넣으세요.';return}if(!S.pnu){$('acqOut').textContent='먼저 주소를 조회하세요.';return}
+  const y=+d.slice(0,4),md=d.slice(5);const lpY=md>='05-31'?y:y-1,hpY=md>='04-30'?y:y-1;$('acqOut').textContent='조회 중…';
+  const A={date:d,y,lpY,hpY,notes:[]};
+  try{const lc=await ned('getLandCharacteristics','&pnu='+S.pnu+'&stdrYear='+lpY);const l0=lc[0];if(l0&&l0.pblntfPclnd){A.lp=num(l0.pblntfPclnd)}else A.notes.push(lpY+'년 개별공시지가 조회 안 됨')}catch(e){A.notes.push('공시지가: '+e.message)}
+  try{if(S.aptRow||(S.ho&&/아파트|공동주택|다세대|연립/.test(S.use+' '+S.etcUse))){const a=await firstHit(v=>ned('getApartHousingPriceAttr','&pnu='+S.pnu+'&stdrYear='+hpY+v),unitVariants(S.dong,S.ho));if(a[0])A.hp=num(a[0].pblntfPc);else A.notes.push(hpY+'년 공동주택가격 조회 안 됨 (공시 전이거나 자료 없음)')}
+    else if(!S.ho&&/단독|다가구|다중주택/.test(S.use+' '+S.etcUse)){const h=await ned('getIndvdHousingPriceAttr','&pnu='+S.pnu+'&stdrYear='+hpY);if(h[0])A.hp=num(h[0].housePc||h[0].pblntfPc);else A.notes.push(hpY+'년 개별주택가격 조회 안 됨')}}catch(e){A.notes.push('주택가격: '+e.message)}
+  S.acq=A;calc();$('acqOut').textContent='조회 완료 — 계산 근거와 계산서에 반영했습니다.'+(A.notes.length?' ('+A.notes.join(' / ')+')':'')}
+$('acqGo').addEventListener('click',()=>acqLookup().catch(e=>{$('acqOut').textContent='오류: '+e.message}));
 purposeUi();
 }
 </script>
