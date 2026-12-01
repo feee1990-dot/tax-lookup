@@ -200,6 +200,7 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
         <div><label for="mvDate">그 가액의 기준일</label><input id="mvDate" type="date"></div>
         <div><label for="deposit">임대보증금 (원)</label><input id="deposit" inputmode="numeric"></div>
         <div><label for="rent">월 임대료 (원)</label><input id="rent" inputmode="numeric"></div>
+        <div><label for="estMv">예상 시가 (참고 — 감정평가 대상 판단용)</label><input id="estMv" inputmode="numeric" placeholder="비우면 실거래 ㎡당 중간값으로 추정"></div>
       </div>
     </fieldset>
     <fieldset id="adjBox"><legend>지분 · 담보 (해당 있을 때만)</legend>
@@ -399,7 +400,7 @@ const raw=(t,o)=>'<details><summary>'+esc(t)+' 원자료</summary><pre>'+esc(JSO
 async function run(pnu,label){
   const p={sgg:pnu.slice(0,5),bjd:pnu.slice(5,10),plat:pnu[10]==='2'?'1':'0',bun:pnu.slice(11,15),ji:pnu.slice(15,19)};
   const dong=$('dong').value.trim(),ho=$('ho').value.trim();
-  S.cplx=null;S.aptRow=null;S.userPick=null;S.acq=null;$('acqOut').textContent='';$('ctYn').value='n';['landShare','nPrice','nDate','hPrice','deposit','rent','supply','apLand','apBld','ctLand','ctBld','mv','mvDate','share','secDebt','secMax','secJs','acqDate','acqNotice'].forEach(id=>{$(id).value=''});$('bAdj').value='';S.lc=null;S.hpNote='';S.rt=[];S.match=[];
+  S.cplx=null;S.aptRow=null;S.userPick=null;S.acq=null;$('acqOut').textContent='';$('ctYn').value='n';['landShare','nPrice','nDate','hPrice','deposit','rent','supply','apLand','apBld','ctLand','ctBld','mv','mvDate','share','secDebt','secMax','secJs','acqDate','acqNotice','estMv'].forEach(id=>{$(id).value=''});$('bAdj').value='';S.lc=null;S.hpNote='';S.rt=[];S.match=[];
   $('bUseSel').dataset.manual='';Object.assign(S,{pnu,label,p,dong,ho,umd:(label.match(/(\S+(동|리|가))\s+(산\s*)?\d/)||[])[1]||''});
   log('필지: '+label+' / PNU '+pnu,'ok');
   const by=+($('baseDate').value||'').slice(0,4)||new Date().getFullYear();
@@ -552,7 +553,7 @@ function noticeLikely(){
   const big=(+t.totArea||0)>=3000||(+t.hoCnt||0)>=100;const coll=S.own&&S.own.length>0;
   if(!res&&metro&&big&&coll)return {yes:true,why:'수도권·광역시·세종 소재 구분소유 상업용 건물, 연면적 '+fmt(+t.totArea||0)+'㎡ / '+(t.hoCnt||'-')+'호 (3,000㎡ 또는 100호 이상)'};
   return {yes:false,why:''}}
-function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;
+function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.apprWarn=false;S.apprBox='';
   if(!S.p)return;
   const pu=$('purpose').value,base=$('baseDate').value;const rows=[];const add=(a,b,c,d)=>rows.push([a,b,c,d]);
   const area=num($('area').value),np=num($('nPrice').value),hp=num($('hPrice').value),lpv=num($('lp').value),ls=num($('landShare').value);
@@ -608,6 +609,12 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;
       conclNote='평가기간 내 같은 단지·건물, 전용면적 ±5% 거래 중 평가기준일에 가장 가까운 거래를 시가로 봤습니다(시행령 §49②·④).';
       S.mvBox='<div class="alert caution"><h3>시가 채택 전 확인할 것</h3><ul>'+(kind==='house'||$('rtType').value==='apt'?(S.cplx?'<li>공동주택가격 ±5%: 거래 층·전용면적이 같은 호들의 공시가격 범위로 판정했습니다. 실거래에 호수가 공개되지 않아 정확한 호는 확인 불가</li><li>요건 충족 거래 중 공동주택가격 차이가 가장 작은 것 → 그중 평가기준일에 가장 가까운 거래를 채택했습니다 (시행규칙 §15③1, 시행령 §49②)</li>':'<li>공동주택가격 차이 ±5% 이내인지 (시행규칙 §15③1, 비교 호의 공시가격은 자동 확인 불가)</li><li>요건 충족 거래가 둘 이상이면 공동주택가격 차이가 가장 작은 것</li>'):'<li>면적·위치·용도·기준시가가 유사한지 (시행규칙 §15③2)</li>')+'<li>특수관계인 간 거래 등 부당한 거래가 아닌지 (직거래 표시 주의)</li><li>평가기준일 이후 거래는 신고일 전 거래만 인정 (시행령 §49④ 괄호)</li><li>해당 재산 자체의 매매·감정가액이 있으면 그것이 우선</li></ul></div>'}
     else{concl=sup;conclLabel='보충적 평가액 (시가 없을 때)';
+      {let est=num($('estMv').value),estHow='직접 입력';if(!est){const subj=$('rtType').value==='land'?num(S.lc&&S.lc.lndpclAr):(S.aptRow&&num(S.aptRow.prvuseAr))||S.sOwn||(S.coll?null:num(S.title&&S.title.totArea));const ps=(S.rt||[]).filter(o=>o._same&&!o._cancel&&o._area>0&&o._price>0).map(o=>o._price/o._area).sort((a,b)=>a-b);
+          if(subj&&ps.length){const m=ps.length%2?ps[(ps.length-1)/2]:(ps[ps.length/2-1]+ps[ps.length/2])/2;est=m*subj;estHow='같은 지번 실거래 '+ps.length+'건 ㎡당 중간값 '+fmt(Math.round(m))+'원 × '+fmt(subj)+'㎡ (기간 무관 단순 추정)'}}
+        if(est&&sup){const gap=est-sup,rt=gap/est;S.apprWarn=gap>=5e8||rt>=0.1;
+          add('감정평가 대상 가능성','추정 시가 '+won(est)+' − 보충적 '+won(sup)+' = '+won(gap)+' ('+(rt*100).toFixed(1)+'%)',S.apprWarn?'<b style="color:var(--warn)">대상 가능</b>':'기준 미만','국세청 상속세 및 증여세 사무처리규정 §72② — 추정시가와 보충적 평가액 차이 5억원 이상 또는 10% 이상. 추정: '+estHow);
+          if(S.apprWarn)S.apprBox='<div class="alert caution"><h3>국세청 감정평가 대상이 될 수 있습니다</h3>추정 시가 '+won(est)+'과 보충적 평가액 '+won(sup)+'의 차이가 '+won(gap)+'('+(rt*100).toFixed(1)+'%)로, 사무처리규정 §72②의 선정 기준(5억원 이상 또는 10% 이상)에 해당합니다. 국세청이 감정평가하면 그 가액이 시가가 될 수 있으므로(법정결정기한까지 — 시행령 §49① 단서), 신고 전 감정평가를 받아 두는 것을 검토하세요. 추정 방식: '+esc(estHow)+'</div>'}}
+
       conclNote=sc.cands.length?'':'조회된 실거래 중 평가기간 내 유사 매매사례가 없어 보충적 평가액을 적용했습니다. 해당 재산의 매매·감정가액이 있으면 입력하세요.';
       if(sc.cands.length)S.mvBox='<div class="alert caution"><h3>유사재산 후보 '+sc.cands.length+'건 — 판단 필요</h3>이 유형은 면적·위치·용도·기준시가 유사 여부를 판단해 시가 인정 여부를 정해야 합니다(시행규칙 §15③2).<ul>'+sc.cands.slice(0,4).map(c=>'<li>'+esc(fmtC(c))+'</li>').join('')+'</ul></div>';S.supTxt=''}
     {const debt=num($('secDebt').value),cmax=num($('secMax').value),js=num($('secJs').value)||0,dp=num($('deposit').value)||0;
@@ -707,7 +714,7 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;
   const box=incomplete&&miss.length?'<div class="alert" id="missingBox"><h3>정답을 내려면 아래 값이 필요합니다</h3><ul>'+miss.map(m=>'<li><b>'+esc(m.txt)+'</b>'+btn(m)+'</li>').join('')+'</ul></div>':'';
   const caution=!incomplete&&NL.yes&&!np?'<div class="alert caution"><h3>일괄고시 대상일 가능성</h3>홈택스 고시 단가를 넣기 전까지 이 금액은 참고용입니다.</div>':'';
   const v=$('verdict');v.className='verdict '+(incomplete?'todo':'done');
-  v.innerHTML='<div class="meta">'+meta+'</div><b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+(incomplete?'미완성':won(concl))+'</div>'+(S.supTxt&&(pu==='gift'||pu==='inh')&&!incomplete&&conclLabel.startsWith('시가')?'<div class="meta">'+esc(S.pickTxt||'')+'</div><div class="meta">'+esc(S.supTxt)+'</div>':'')+'<p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap">'+(concl!=null?'<button type="button" class="sm" onclick="openRep()">계산서 보기 · 인쇄 · 복사</button>':'')+((pu==='gift'||pu==='inh')&&(S.rt||[]).length?'<button type="button" class="ghost sm" onclick="openAll()">실거래 전체 목록 보기 ('+S.rt.length+'건)</button>':'')+'</p>'+box+caution+((pu==='gift'||pu==='inh')?(S.mvBox||''):'')+'<p class="note">'+esc(conclNote)+'</p>';
+  v.innerHTML='<div class="meta">'+meta+'</div><b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+(incomplete?'미완성':won(concl))+'</div>'+(S.supTxt&&(pu==='gift'||pu==='inh')&&!incomplete&&conclLabel.startsWith('시가')?'<div class="meta">'+esc(S.pickTxt||'')+'</div><div class="meta">'+esc(S.supTxt)+'</div>':'')+'<p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap">'+(concl!=null?'<button type="button" class="sm" onclick="openRep()">계산서 보기 · 인쇄 · 복사</button>':'')+((pu==='gift'||pu==='inh')&&(S.rt||[]).length?'<button type="button" class="ghost sm" onclick="openAll()">실거래 전체 목록 보기 ('+S.rt.length+'건)</button>':'')+'</p>'+box+caution+((pu==='gift'||pu==='inh')?(S.mvBox||'')+(S.apprBox||''):'')+'<p class="note">'+esc(conclNote)+'</p>';
   v.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const el=$(b.dataset.go);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus()}}));
   S.text=rows.map(r=>r.map(c=>String(c).replace(/<[^>]+>/g,'')).join(' | ')).join('\n')+'\n결론: '+conclLabel+' '+won(concl);
 }
@@ -749,7 +756,7 @@ function renderHist(){const h=getHist();$('histCnt').textContent=h.length?'('+h.
 $('histClear').addEventListener('click',()=>{localStorage.removeItem(HK);renderHist()});renderHist();
 $('goManual').addEventListener('click',()=>start(async()=>{const b=digits($('bjd').value);if(b.length!==10)throw new Error('법정동코드는 10자리입니다.');
   const pnu=b+($('san').value.trim()?'2':'1')+digits($('bun').value).padStart(4,'0')+digits($('ji').value||'0').padStart(4,'0');await run(pnu,'직접 입력 '+b+' '+$('bun').value+'-'+($('ji').value||'0'))}));
-const MONEY=['acqNotice','secDebt','secMax','secJs','nPrice','hPrice','lp','bBase','mv','deposit','rent','sale','supply','apLand','apBld','ctLand','ctBld'];
+const MONEY=['estMv','acqNotice','secDebt','secMax','secJs','nPrice','hPrice','lp','bBase','mv','deposit','rent','sale','supply','apLand','apBld','ctLand','ctBld'];
 function commaFmt(el){const raw=String(el.value||'');if(!raw)return;const neg=raw.trim().startsWith('-');const d=raw.replace(/[^0-9]/g,'');if(!d){return}const f=(neg?'-':'')+(+d).toLocaleString('ko-KR');if(f===raw)return;
   const right=raw.length-(el.selectionEnd??raw.length);el.value=f;try{if(document.activeElement===el){const p=Math.max(0,f.length-right);el.setSelectionRange(p,p)}}catch(e){}}
 function fmtMoneyAll(){MONEY.forEach(id=>{const el=$(id);if(el)commaFmt(el)})}
