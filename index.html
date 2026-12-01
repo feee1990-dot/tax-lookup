@@ -109,6 +109,13 @@ dialog#repDlg::backdrop{background:rgba(10,15,25,.6)}
   #repDoc h4,#repDoc table{break-inside:avoid}#repDoc h4{break-after:avoid;page-break-after:avoid}
   @page{size:A4;margin:16mm 14mm}
 }
+.hist{margin:10px 0 0;font-size:14px}.hist summary{cursor:pointer;color:var(--muted,#667)}
+#histList{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:260px;overflow:auto}
+#histList button{all:unset;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:8px;display:flex;justify-content:space-between;gap:10px;font-size:13px}
+#histList button:hover{background:var(--panel)}
+#batch{margin-top:16px;border:2px solid var(--acc);border-radius:14px;padding:14px 16px}
+#batch h3{margin:0 0 8px;font-size:17px}#batch td.n{text-align:right}
+.pb{break-before:page;page-break-before:always}
 .alert{margin-top:14px;border:2px solid #d92d20;background:light-dark(#fff1f0,#3a1512);border-radius:12px;padding:14px 16px}
 .alert h3{margin:0 0 8px;font-size:17px;color:light-dark(#b42318,#ff8a80)}
 .alert ul{margin:0;padding-left:20px}.alert li{margin:6px 0}
@@ -132,17 +139,19 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
   <form id="f" class="grid g-main">
     <div><label for="q">주소 (지번 또는 도로명)</label><input id="q" placeholder="예: 인천 서해구 가정동 617-3" autocomplete="off"></div>
     <div><label for="dong">동</label><input id="dong" placeholder="선택" autocomplete="off"></div>
-    <div><label for="ho">호</label><input id="ho" placeholder="예: 409" autocomplete="off"></div>
+    <div><label for="ho">호</label><input id="ho" placeholder="예: 409 / 여러 호: 401,402" autocomplete="off"></div>
     <div><label for="baseDate">평가기준일</label><input id="baseDate" type="date"></div>
     <div><label for="purpose">평가 목적</label><select id="purpose"><option value="gift">증여세</option><option value="inh">상속세</option><option value="trans">양도세</option><option value="vat">부가세 안분</option></select></div>
     <button id="go" type="submit">조회</button>
   </form>
+  <details id="histBox" class="hist"><summary>최근 조회 <span id="histCnt"></span></summary><div id="histList"></div><p style="margin:6px 0 0"><button type="button" class="ghost sm" id="histClear">기록 지우기</button></p></details>
   <div id="keyAlert" class="alert hidden"></div>
   <p id="prog" class="prog"></p>
 
 
 
 
+  <div id="batch" class="hidden"></div>
   <div id="verdict" class="verdict hidden"></div>
   <div id="summary" class="sum hidden"></div>
 
@@ -692,7 +701,32 @@ $('bUseSel').addEventListener('change',()=>{$('bUseSel').dataset.manual='1';auto
 $('lp').addEventListener('input',()=>{autoIdx();calc()});
 $('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(S.text||'');$('copyMsg').textContent='복사했습니다.'}catch(e){$('copyMsg').textContent='복사가 막혔습니다. 표를 직접 선택해 복사하세요.'}});
 async function start(fn){$('status').innerHTML='';$('go').disabled=true;prog('조회 중입니다… (10~20초)');try{await fn();prog('조회 완료')}catch(e){log(e.message,'warn');prog('조회 실패: '+e.message,'warn')}finally{$('go').disabled=false}}
-$('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(!q){log('주소를 입력하세요.','warn');return}start(async()=>{const{pnu,label}=await resolvePnu(q);await run(pnu,label)})});
+$('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(!q){log('주소를 입력하세요.','warn');return}
+  const hos=$('ho').value.split(/[,，\s]+/).map(x=>x.trim()).filter(Boolean);$('batch').classList.add('hidden');S.batch=null;
+  start(async()=>{const{pnu,label}=await resolvePnu(q);
+    if(hos.length>1){const out=[];for(const h of hos){$('ho').value=h;try{await run(pnu,label);const c=S.ctx||{};out.push({ho:h,concl:c.concl,label:c.conclLabel||'',rep:S.ctx?repBuild():'',miss:!!document.querySelector('#verdict.todo')})}catch(err){out.push({ho:h,err:err.message})}}
+      $('ho').value=hos.join(',');S.batch=out;showBatch();saveHist(q,label,null)}
+    else{await run(pnu,label);saveHist(q,label,S.ctx&&S.ctx.concl)}})});
+function showBatch(){const b=S.batch;if(!b)return;const tot=b.reduce((a,x)=>a+(x.concl||0),0);const anyMiss=b.some(x=>x.err||x.miss||x.concl==null);
+  $('batch').innerHTML='<h3>여러 호 일괄 조회 — '+b.length+'개 호</h3><div class="scroll"><table><thead><tr><th>호</th><th>평가 구분</th><th>평가액</th><th></th></tr></thead><tbody>'
+   +b.map((x,i)=>'<tr><td>'+esc(x.ho)+'</td><td>'+esc(x.err?'오류: '+x.err:x.label)+(x.miss?' <b style="color:var(--warn)">· 미완성</b>':'')+'</td><td class="n">'+won(x.concl)+'</td><td>'+(x.rep?'<button type="button" class="ghost sm" onclick="openBatchRep('+i+')">계산서</button>':'')+'</td></tr>').join('')
+   +'<tr><td colspan="2"><b>합계</b></td><td class="n"><b>'+won(tot)+'</b></td><td></td></tr></tbody></table></div>'
+   +(anyMiss?'<p class="note" style="color:var(--warn)">미완성 호가 있습니다(홈택스 고시 단가 등 호별 입력 필요). 해당 호는 한 개씩 다시 조회해 값을 넣어주세요.</p>':'')
+   +'<p style="margin:8px 0 0"><button type="button" class="sm" onclick="openBatchRep(-1)">묶음 계산서 (합계표 + 호별)</button></p><p class="note">아래 상세 화면은 마지막 호('+esc(b[b.length-1].ho)+') 기준입니다.</p>';
+  $('batch').classList.remove('hidden')}
+function openBatchRep(i){const b=S.batch;if(!b)return;let html;
+  if(i>=0)html=b[i].rep;else{const tot=b.reduce((a,x)=>a+(x.concl||0),0);const W=x=>x==null?'-':Math.round(x).toLocaleString('ko-KR');
+    html='<h1>'+(S.ctx&&S.ctx.pu==='vat'?'안분 계산서':'부동산 평가 계산서')+' — 합계표</h1><p class="rsub">'+esc(S.label||'')+' · '+b.length+'개 호</p><table><tr><th>호</th><th>평가 구분</th><th>평가액(원)</th></tr>'+b.map(x=>'<tr><td class="c">'+esc(x.ho)+'</td><td>'+esc(x.err?'오류: '+x.err:x.label)+'</td><td class="r">'+W(x.concl)+'</td></tr>').join('')+'<tr class="tot"><td class="c" colspan="2">합계</td><td class="r">'+W(tot)+'</td></tr></table>'
+      +b.filter(x=>x.rep).map(x=>'<div class="pb"></div>'+x.rep).join('')}
+  $('repDoc').innerHTML=html;$('repMsg').textContent='';const d=$('repDlg');if(d.showModal)d.showModal();else d.setAttribute('open','')}
+window.openBatchRep=openBatchRep;
+const HK='tl_hist';function getHist(){try{return JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){return []}}
+function saveHist(q,label,concl){try{const h=getHist().filter(x=>!(x.q===q&&x.dong===$('dong').value&&x.ho===$('ho').value&&x.purpose===$('purpose').value&&x.base===$('baseDate').value));
+  h.unshift({q,label,dong:$('dong').value,ho:$('ho').value,base:$('baseDate').value,purpose:$('purpose').value,concl,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem(HK,JSON.stringify(h.slice(0,30)));renderHist()}catch(e){}}
+function renderHist(){const h=getHist();$('histCnt').textContent=h.length?'('+h.length+')':'';const PN={gift:'증여',inh:'상속',trans:'양도',vat:'부가세'};
+  $('histList').innerHTML=h.length?h.map((x,i)=>'<button type="button" data-i="'+i+'"><span>'+esc((x.label||x.q)+(x.dong?' '+x.dong+'동':'')+(x.ho?' '+x.ho+'호':''))+' · '+esc(PN[x.purpose]||'')+' · '+esc(x.base)+'</span><span>'+(x.concl!=null?esc(won(x.concl)):'')+' <small>'+esc(x.at)+'</small></span></button>').join(''):'<span class="note">아직 없음</span>';
+  $('histList').querySelectorAll('button').forEach(bt=>bt.addEventListener('click',()=>{const x=getHist()[+bt.dataset.i];$('q').value=x.q;$('dong').value=x.dong||'';$('ho').value=x.ho||'';$('baseDate').value=x.base||'';$('purpose').value=x.purpose;purposeUi();$('histBox').open=false;$('f').requestSubmit()}))}
+$('histClear').addEventListener('click',()=>{localStorage.removeItem(HK);renderHist()});renderHist();
 $('goManual').addEventListener('click',()=>start(async()=>{const b=digits($('bjd').value);if(b.length!==10)throw new Error('법정동코드는 10자리입니다.');
   const pnu=b+($('san').value.trim()?'2':'1')+digits($('bun').value).padStart(4,'0')+digits($('ji').value||'0').padStart(4,'0');await run(pnu,'직접 입력 '+b+' '+$('bun').value+'-'+($('ji').value||'0'))}));
 const MONEY=['secDebt','secMax','secJs','nPrice','hPrice','lp','bBase','mv','deposit','rent','sale','supply','apLand','apBld','ctLand','ctBld'];
