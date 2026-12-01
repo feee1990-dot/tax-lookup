@@ -734,7 +734,8 @@ function repBuild(){const c=S.ctx;if(!c)return '';const t=S.title||{};const v=S.
     body+='<h4>계산 내역</h4><table><tr><th style="width:20%">단계</th><th>계산식</th><th style="width:20%">금액·값</th></tr>'+c.rows.filter(r=>!/^└/.test(strip(r[0]))).map(r=>'<tr><td>'+esc(strip(r[0]))+'</td><td>'+esc(strip(r[1]))+'<div class="rnote">'+esc(strip(r[3]))+'</div></td><td class="r">'+esc(strip(r[2]))+'</td></tr>').join('')+'</table>';
   }
   const title=c.pu==='vat'?'토지·건물 공급가액 안분 계산서':'부동산 평가 계산서';
-  return '<h1>'+title+'</h1><p class="rsub">'+esc(S.label||'')+(unit?' '+esc(unit):'')+' · 작성일 '+td+'</p>'+body
+  const top=c.pu==='vat'&&v&&v.final!=null?'<div class="concl" style="margin-bottom:4px"><span>건물분 공급가액 '+W(v.final)+' 원 · 부가세 '+W(v.final*0.1)+' 원<br><span class="rnote">'+esc(v.how2)+'</span></span><b>'+W(v.final)+' 원</b></div>':'';
+  return '<h1>'+title+'</h1><p class="rsub">'+esc(S.label||'')+(unit?' '+esc(unit):'')+' · 작성일 '+td+'</p>'+top+body
     +'<p class="rnote" style="margin-top:14px">자료: 건축물대장(국토교통부), 토지특성·대지권등록정보·공동주택가격(국토교통부 브이월드), 실거래가(국토교통부). 공부상 자료와 다를 경우 공부가 우선합니다.</p>'
     +'<div class="rfoot"><img src="logo.png" alt="해신세무회계"><div>작성 · 세무사 박철희<br>'+td+'</div></div>'}
 function openRep(){if(!S.ctx)return;$('repDoc').innerHTML=repBuild();$('repMsg').textContent='';const d=$('repDlg');if(d.showModal)d.showModal();else d.setAttribute('open','')}
