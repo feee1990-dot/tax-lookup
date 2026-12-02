@@ -167,7 +167,7 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
     <fieldset><legend>기준시가 구분</legend>
       <div class="grid g-4">
         <div><label for="kind">구분</label><select id="kind"><option value="auto">자동 판단</option><option value="notice">상업용·오피스텔 국세청 일괄고시</option><option value="split">토지 + 건물 별도</option><option value="house">주택 공시가격</option><option value="land">토지만 (건물 없음)</option></select></div>
-        <div><label for="nPrice">국세청 고시 단가 (원/㎡)</label><input id="nPrice" inputmode="numeric" placeholder="홈택스 조회값"></div>
+        <div><label for="nPrice">국세청 고시 단가 (원/㎡)</label><input id="nPrice" inputmode="numeric" placeholder="홈택스 조회값"><label style="display:flex;gap:6px;align-items:center;font-weight:400;margin-top:6px"><input type="checkbox" id="noNotice" style="width:18px;height:18px;min-height:0;margin:0">홈택스에 고시가 없음 (토지+건물로 계산)</label></div>
         <div><label for="nDate">고시일자</label><input id="nDate" placeholder="예: 2026.01.01"></div>
         <div><label for="hPrice">주택 공시가격 (원)</label><input id="hPrice" inputmode="numeric" placeholder="주택일 때"></div>
       </div>
@@ -400,7 +400,7 @@ const raw=(t,o)=>'<details><summary>'+esc(t)+' 원자료</summary><pre>'+esc(JSO
 async function run(pnu,label){
   const p={sgg:pnu.slice(0,5),bjd:pnu.slice(5,10),plat:pnu[10]==='2'?'1':'0',bun:pnu.slice(11,15),ji:pnu.slice(15,19)};
   const dong=$('dong').value.trim(),ho=$('ho').value.trim();
-  S.cplx=null;S.aptRow=null;S.userPick=null;S.acq=null;$('acqOut').textContent='';$('ctYn').value='n';['landShare','nPrice','nDate','hPrice','deposit','rent','supply','apLand','apBld','ctLand','ctBld','mv','mvDate','share','secDebt','secMax','secJs','acqDate','acqNotice','estMv'].forEach(id=>{$(id).value=''});$('bAdj').value='';S.lc=null;S.hpNote='';S.rt=[];S.match=[];
+  S.cplx=null;S.aptRow=null;S.userPick=null;$('noNotice').checked=false;S.acq=null;$('acqOut').textContent='';$('ctYn').value='n';['landShare','nPrice','nDate','hPrice','deposit','rent','supply','apLand','apBld','ctLand','ctBld','mv','mvDate','share','secDebt','secMax','secJs','acqDate','acqNotice','estMv'].forEach(id=>{$(id).value=''});$('bAdj').value='';S.lc=null;S.hpNote='';S.rt=[];S.match=[];
   $('bUseSel').dataset.manual='';Object.assign(S,{pnu,label,p,dong,ho,umd:(label.match(/(\S+(동|리|가))\s+(산\s*)?\d/)||[])[1]||''});
   log('필지: '+label+' / PNU '+pnu,'ok');
   const by=+($('baseDate').value||'').slice(0,4)||new Date().getFullYear();
@@ -703,14 +703,15 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.apprWarn=false;S.apprBox
   $('tbl-calc').tBodies[0].innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="n">'+r[2]+'</td><td class="note">'+esc(r[3])+'</td></tr>').join('');
   const miss=[];const need=(k,txt,act)=>miss.push({k,txt,act});
   if(concl==null||(NL.yes&&!np&&$('kind').value==='auto')){
-    if(NL.yes&&!np&&$('kind').value==='auto')need('nPrice','홈택스 오피스텔·상업용 건물 고시 단가 (㎡당)','hometax');
+    if(NL.yes&&!np&&!$('noNotice').checked&&$('kind').value==='auto')need('nPrice','홈택스 오피스텔·상업용 건물 고시 단가 (㎡당)','hometax');
     if(concl==null&&!(NL.yes&&!np&&$('kind').value==='auto')){if(kind==='split'&&ls==null)need(S.coll&&!S.ho?'ho':'landShare',S.coll&&!S.ho?'호수 (집합건물 — 호를 넣어야 전유면적·대지권 조회)':'대지권 면적 (자동 조회 실패 — 등기부·대지권등록부 확인)','');if(kind==='land'&&ls==null)need('landShare','토지 면적 (토지대장)','');
       if(kind==='house'&&!hp)need('hPrice','주택 공시가격 (부동산공시가격알리미)','');if(lpv==null&&kind!=='notice'&&kind!=='house')need('lp','개별공시지가','');
       if((kind==='split'||pu==='vat')&&f.some(v=>v==null))need('bStr','건물 지수 (구조·용도·위치·잔가율)','');if(pu==='vat'&&ls==null&&!(num($('apLand').value)&&num($('apBld').value)))need('landShare','대지권 면적 (자동 조회 실패 — 등기부·대지권등록부 확인)','');if(pu==='vat'&&!num($('supply').value))need('supply','토지·건물 일괄 공급가액','')}}
   const incomplete=concl==null||(miss.some(m=>m.k==='nPrice')&&!conclLabel.startsWith('시가'));
+  if(NL0.yes&&$('noNotice').checked&&!np)add('홈택스 고시 여부','조회 결과 고시 없음 (사용자 확인)','토지+건물 별도','일괄고시 대상이 아니면 토지(공시지가×면적) + 건물(건물 기준시가 계산방법)으로 평가 — 소득세법 §99①1가·나 / 상증법 §61①1·2');
   const kindTxt={notice:'국세청 일괄고시',house:'주택 공시가격',land:'토지',split:'토지+건물'}[kind]||'';
   const meta=esc($('purpose').selectedOptions[0].text)+' · 평가기준일 '+esc(base)+' · '+esc((S.title&&S.title.bldNm)||S.label||'')+(S.ho?' '+esc(S.ho)+'호':'')+' · '+kindTxt;
-  const btn=m=>m.act==='hometax'?'<a class="btn" href="https://hometax.go.kr/websquare/websquare.html?w2xPath=/ui/pp/index_pp.xml&tmIdx=47&tm2lIdx=4712090000&tm3lIdx=4712090300" target="_blank" rel="noopener">홈택스 열기</a><button type="button" data-go="'+m.k+'">입력칸</button>':'<button type="button" data-go="'+m.k+'">입력칸</button>';
+  const btn=m=>m.act==='hometax'?'<a class="btn" href="https://hometax.go.kr/websquare/websquare.html?w2xPath=/ui/pp/index_pp.xml&tmIdx=47&tm2lIdx=4712090000&tm3lIdx=4712090300" target="_blank" rel="noopener">홈택스 열기</a><button type="button" data-go="'+m.k+'">입력칸</button>'+'<button type="button" class="ghost" onclick="document.getElementById(\'noNotice\').checked=true;calc()">고시 없음</button>':'<button type="button" data-go="'+m.k+'">입력칸</button>';
   const box=incomplete&&miss.length?'<div class="alert" id="missingBox"><h3>정답을 내려면 아래 값이 필요합니다</h3><ul>'+miss.map(m=>'<li><b>'+esc(m.txt)+'</b>'+btn(m)+'</li>').join('')+'</ul></div>':'';
   const caution=!incomplete&&NL.yes&&!np?'<div class="alert caution"><h3>일괄고시 대상일 가능성</h3>홈택스 고시 단가를 넣기 전까지 이 금액은 참고용입니다.</div>':'';
   const v=$('verdict');v.className='verdict '+(incomplete?'todo':'done');
@@ -834,7 +835,7 @@ function repBuild(){const c=S.ctx;if(!c)return '';const t=S.title||{};const v=S.
     +'<p class="rnote" style="margin-top:14px">자료: 건축물대장(국토교통부), 토지특성·대지권등록정보·공동주택가격(국토교통부 브이월드), 실거래가(국토교통부). 공부상 자료와 다를 경우 공부가 우선합니다.</p>'
     +'<div class="rfoot"><img src="logo.png" alt="해신세무회계"><div>작성 · 세무사 박철희<br>'+td+'</div></div>'}
 function openRep(){if(!S.ctx)return;$('repDoc').innerHTML=repBuild();$('repMsg').textContent='';const d=$('repDlg');if(d.showModal)d.showModal();else d.setAttribute('open','')}
-window.openRep=openRep;$('ctYn').addEventListener('change',()=>{purposeUi();calc()});$('repBtn').addEventListener('click',openRep);$('repClose').addEventListener('click',()=>$('repDlg').close());
+window.openRep=openRep;window.calc=calc;$('noNotice').addEventListener('change',()=>calc());$('ctYn').addEventListener('change',()=>{purposeUi();calc()});$('repBtn').addEventListener('click',openRep);$('repClose').addEventListener('click',()=>$('repDlg').close());
 $('repPrint').addEventListener('click',()=>{const old=document.title;const c=S.ctx||{};document.title=(c.pu==='vat'?'안분계산서_':'평가계산서_')+(S.label||'').replace(/\s+/g,'')+(S.ho?'_'+S.ho+'호':'');window.print();setTimeout(()=>{document.title=old},500)});
 $('repCopy').addEventListener('click',async()=>{const el=$('repDoc');const css='<style>table{border-collapse:collapse}th,td{border:1px solid #999;padding:4px 6px;font-size:10pt}th{background:#eef2f7}h1{font-size:16pt;text-align:center}h4{font-size:11pt;margin:12px 0 4px}</style>';
   const html=css+el.innerHTML.replace(/<img[^>]*>/g,'');try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([el.innerText],{type:'text/plain'})})]);$('repMsg').textContent='복사됨 — 엑셀·한글·메일에 붙여넣기'}catch(e){const r=document.createRange();r.selectNodeContents(el);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);document.execCommand('copy');sel.removeAllRanges();$('repMsg').textContent='복사됨'}});
