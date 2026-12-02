@@ -144,6 +144,9 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
     <div><label for="purpose">평가 목적</label><select id="purpose"><option value="gift">증여세</option><option value="inh">상속세</option><option value="trans">양도세</option><option value="vat">부가세 안분</option></select></div>
     <button id="go" type="submit">조회</button>
   </form>
+  <p class="note" style="margin:6px 0 0"><a href="#" id="toManual">주소가 안 찾아지면 → 지번 직접 입력</a></p>
+  <div id="manualSlot"></div>
+  <div id="addrAlert" class="alert hidden"></div>
   <details id="histBox" class="hist"><summary>최근 조회 <span id="histCnt"></span></summary><div id="histList"></div><p style="margin:6px 0 0"><button type="button" class="ghost sm" id="histClear">기록 지우기</button></p></details>
   <div id="keyAlert" class="alert hidden"></div>
   <p id="prog" class="prog"></p>
@@ -280,6 +283,7 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
       <div><label for="ji">부번</label><input id="ji" inputmode="numeric" placeholder="3"></div>
       <button id="goManual" type="button" class="ghost">이 값으로 조회</button>
     </div>
+    <p class="note">법정동코드는 <a href="https://www.code.go.kr/stdcode/regCodeL.do" target="_blank" rel="noopener">행정표준코드관리시스템 › 법정동코드 조회</a>에서 동 이름으로 찾을 수 있습니다. 동·호는 위 칸 값을 그대로 씁니다.</p>
   </details>
   <details id="keyBox">
     <summary id="keyState">인증키 설정</summary>
@@ -728,7 +732,7 @@ $('bUseSel').addEventListener('change',()=>{$('bUseSel').dataset.manual='1';auto
 ['lp','baseDate','purpose'].forEach(id=>$(id).addEventListener('change',()=>{autoIdx();calc()}));
 $('lp').addEventListener('input',()=>{autoIdx();calc()});
 $('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(S.text||'');$('copyMsg').textContent='복사했습니다.'}catch(e){$('copyMsg').textContent='복사가 막혔습니다. 표를 직접 선택해 복사하세요.'}});
-async function start(fn){$('status').innerHTML='';$('go').disabled=true;prog('조회 중입니다… (10~20초)');try{await fn();prog('조회 완료')}catch(e){log(e.message,'warn');prog('조회 실패: '+e.message,'warn')}finally{$('go').disabled=false}}
+async function start(fn){$('status').innerHTML='';$('addrAlert').classList.add('hidden');$('go').disabled=true;prog('조회 중입니다… (10~20초)');try{await fn();prog('조회 완료')}catch(e){log(e.message,'warn');prog('조회 실패: '+e.message,'warn');if(/주소|PNU|필지|변환/.test(e.message)&&window.openManual)window.openManual(e.message)}finally{$('go').disabled=false}}
 $('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(!q){log('주소를 입력하세요.','warn');return}
   const hos=$('ho').value.split(/[,，\s]+/).map(x=>x.trim()).filter(Boolean);$('batch').classList.add('hidden');S.batch=null;
   start(async()=>{const{pnu,label}=await resolvePnu(q);
@@ -849,6 +853,12 @@ async function acqLookup(){const d=$('acqDate').value;if(!d){$('acqOut').textCon
     else if(!S.ho&&/단독|다가구|다중주택/.test(S.use+' '+S.etcUse)){const h=await ned('getIndvdHousingPriceAttr','&pnu='+S.pnu+'&stdrYear='+hpY);if(h[0])A.hp=num(h[0].housePc||h[0].pblntfPc);else A.notes.push(hpY+'년 개별주택가격 조회 안 됨')}}catch(e){A.notes.push('주택가격: '+e.message)}
   S.acq=A;calc();$('acqOut').textContent='조회 완료 — 계산 근거와 계산서에 반영했습니다.'+(A.notes.length?' ('+A.notes.join(' / ')+')':'')}
 $('acqGo').addEventListener('click',()=>acqLookup().catch(e=>{$('acqOut').textContent='오류: '+e.message}));
+
+function openManual(msg){const mb=$('manualBox');$('manualSlot').appendChild(mb);mb.open=true;
+  const q=$('q').value;const m=q.match(/(산\s*)?(\d+)(?:\s*-\s*(\d+))?\s*$/);if(m&&!/로|길/.test(q.slice(0,m.index).split(' ').pop()||'')){if(!$('bun').value)$('bun').value=m[2];if(!$('ji').value&&m[3])$('ji').value=m[3];if(m[1])$('san').value='1'}
+  if(msg){const a=$('addrAlert');a.innerHTML='<h3>'+esc(msg)+'</h3>지번(법정동코드·본번·부번)으로 바로 조회할 수 있습니다. 아래 칸을 채우고 [이 값으로 조회]를 누르세요.';a.classList.remove('hidden')}
+  mb.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('bjd').focus(),300)}
+window.openManual=openManual;$('toManual').addEventListener('click',e=>{e.preventDefault();openManual('')});
 purposeUi();
 }
 </script>
