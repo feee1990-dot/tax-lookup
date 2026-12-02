@@ -565,7 +565,8 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.apprWarn=false;S.apprBox
   let std=null;
   add('대상',esc(S.label)+(S.ho?' '+esc(S.ho)+'호':''),esc(S.use)+' / '+esc(S.strct),'건축물대장(국토교통부 건축HUB)');
   add('평가기준일·목적',esc(base),esc($('purpose').selectedOptions[0].text),'');
-  if(NL.yes&&!np&&$('kind').value==='auto')add('⚠ 일괄고시 대상 가능성','<b>'+esc(NL.why)+'</b>','홈택스 고시 단가 필요','소득세법 시행령 §164⑩ / 상증법 시행령 §50③. 고시 대상이면 아래 토지+건물 계산은 참고용');
+  const noN=$('noNotice').checked&&!np;if(NL0.yes&&noN&&pu!=='vat')add('홈택스 고시 여부','일괄고시 대상 요건('+esc(NL0.why)+')이지만 홈택스 조회 결과 고시 없음 (사용자 확인)','토지+건물 별도','고시가 없으면 토지(공시지가×면적) + 건물(건물 기준시가 계산방법)으로 평가 — 소득세법 §99①1가·나 / 상증법 §61①1·2');
+  if(NL.yes&&!np&&!noN&&$('kind').value==='auto')add('⚠ 일괄고시 대상 가능성','<b>'+esc(NL.why)+'</b>','홈택스 고시 단가 필요','소득세법 시행령 §164⑩ / 상증법 시행령 §50③. 고시 대상이면 아래 토지+건물 계산은 참고용');
   const lpy=num($('lpYear').value),by=+(base||'').slice(0,4);if(lpv!=null&&lpy&&by&&lpy<by)add('⚠ 공시지가 연도','적용 공시지가가 '+lpy+'년 값, 평가기준일은 '+by+'년','확인 필요','토지특성 링크(브이월드)로 평가기준일 현재 고시값 확인');
   if(S.genNote)add('면적 기준',esc(S.genNote),'','건물 기준시가 계산방법 고시: 면적은 연면적(집합건물은 전용+공용) / 토지는 소득세법 §99①1가');
   if(S.lda)add('대지권 면적 출처','대지권등록부 '+esc((S.lda.dong||'')+' '+(S.lda.ho||''))+' 대지권비율 '+esc(S.lda.rate)+(S.lda.fa?' × 필지면적 '+fmt(S.lda.fa)+'㎡':''),fmt(S.lda.ar)+'㎡','브이월드 국가중점(대지권등록정보, 기준일 '+esc(S.lda.dt||'-')+'). 여러 필지에 대지권이 있으면 이 필지분만 반영 — 등기부로 확인');
@@ -708,12 +709,11 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.apprWarn=false;S.apprBox
       if(kind==='house'&&!hp)need('hPrice','주택 공시가격 (부동산공시가격알리미)','');if(lpv==null&&kind!=='notice'&&kind!=='house')need('lp','개별공시지가','');
       if((kind==='split'||pu==='vat')&&f.some(v=>v==null))need('bStr','건물 지수 (구조·용도·위치·잔가율)','');if(pu==='vat'&&ls==null&&!(num($('apLand').value)&&num($('apBld').value)))need('landShare','대지권 면적 (자동 조회 실패 — 등기부·대지권등록부 확인)','');if(pu==='vat'&&!num($('supply').value))need('supply','토지·건물 일괄 공급가액','')}}
   const incomplete=concl==null||(miss.some(m=>m.k==='nPrice')&&!conclLabel.startsWith('시가'));
-  if(NL0.yes&&$('noNotice').checked&&!np)add('홈택스 고시 여부','조회 결과 고시 없음 (사용자 확인)','토지+건물 별도','일괄고시 대상이 아니면 토지(공시지가×면적) + 건물(건물 기준시가 계산방법)으로 평가 — 소득세법 §99①1가·나 / 상증법 §61①1·2');
   const kindTxt={notice:'국세청 일괄고시',house:'주택 공시가격',land:'토지',split:'토지+건물'}[kind]||'';
   const meta=esc($('purpose').selectedOptions[0].text)+' · 평가기준일 '+esc(base)+' · '+esc((S.title&&S.title.bldNm)||S.label||'')+(S.ho?' '+esc(S.ho)+'호':'')+' · '+kindTxt;
   const btn=m=>m.act==='hometax'?'<a class="btn" href="https://hometax.go.kr/websquare/websquare.html?w2xPath=/ui/pp/index_pp.xml&tmIdx=47&tm2lIdx=4712090000&tm3lIdx=4712090300" target="_blank" rel="noopener">홈택스 열기</a><button type="button" data-go="'+m.k+'">입력칸</button>'+'<button type="button" class="ghost" onclick="document.getElementById(\'noNotice\').checked=true;calc()">고시 없음</button>':'<button type="button" data-go="'+m.k+'">입력칸</button>';
   const box=incomplete&&miss.length?'<div class="alert" id="missingBox"><h3>정답을 내려면 아래 값이 필요합니다</h3><ul>'+miss.map(m=>'<li><b>'+esc(m.txt)+'</b>'+btn(m)+'</li>').join('')+'</ul></div>':'';
-  const caution=!incomplete&&NL.yes&&!np?'<div class="alert caution"><h3>일괄고시 대상일 가능성</h3>홈택스 고시 단가를 넣기 전까지 이 금액은 참고용입니다.</div>':'';
+  const caution=!incomplete&&NL.yes&&!np&&!$('noNotice').checked?'<div class="alert caution"><h3>일괄고시 대상일 가능성</h3>홈택스 고시 단가를 넣기 전까지 이 금액은 참고용입니다.</div>':'';
   const v=$('verdict');v.className='verdict '+(incomplete?'todo':'done');
   v.innerHTML='<div class="meta">'+meta+'</div><b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+(incomplete?(miss.length?'추가 입력 필요':'산정 불가'):won(concl))+'</div>'+(incomplete&&concl!=null?'<div class="meta">입력 전 참고값 '+won(concl)+' (아래 값을 넣으면 확정)</div>':'')+(S.supTxt&&(pu==='gift'||pu==='inh')&&!incomplete&&conclLabel.startsWith('시가')?'<div class="meta">'+esc(S.pickTxt||'')+'</div><div class="meta">'+esc(S.supTxt)+'</div>':'')+'<p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap">'+(concl!=null?'<button type="button" class="sm" onclick="openRep()">계산서 보기 · 인쇄 · 복사</button>':'')+((pu==='gift'||pu==='inh')&&(S.rt||[]).length?'<button type="button" class="ghost sm" onclick="openAll()">실거래 전체 목록 보기 ('+S.rt.length+'건)</button>':'')+'</p>'+box+caution+((pu==='gift'||pu==='inh')?(S.mvBox||'')+(S.apprBox||''):'')+'<p class="note">'+esc(conclNote)+'</p>';
   v.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const el=$(b.dataset.go);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus()}}));
