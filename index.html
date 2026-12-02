@@ -421,7 +421,8 @@ async function run(pnu,label){
     apt:keyVw()&&ho?firstHit(v=>nedYears('getApartHousingPriceAttr',pnu,v,by),unitVariants(dong,ho)):Promise.resolve([]),
     house:keyVw()&&!ho?nedYears('getIndvdHousingPriceAttr',pnu,'',by):Promise.resolve([])};
   const r={};
-  for(const [k,pr] of Object.entries(tasks)){try{r[k]=await pr;log(k+': '+r[k].length+'건',r[k].length?'ok':'')}catch(e){r[k]=[];log(k+': '+e.message,'warn')}}
+  S._lcErr='';for(const [k,pr] of Object.entries(tasks)){try{r[k]=await pr;log(k+': '+r[k].length+'건',r[k].length?'ok':'')}catch(e){r[k]=[];log(k+': '+e.message,'warn');if(k==='landChar'||k==='land')S._lcErr+=e.message+' '}}
+  S.vwDown=S.vwDown||/응답|시간 초과/.test(S._lcErr||'');
   let ex=r.expos;if(ho)ex=ex.filter(x=>digits(x.hoNm)===digits(ho)&&(!dong||digits(x.dongNm)===digits(dong)||!digits(x.dongNm)));
   const own=ex.filter(x=>/전유/.test(x.exposPubuseGbCdNm||'')),pub=ex.filter(x=>/공용/.test(x.exposPubuseGbCdNm||''));
   const sOwn=own.reduce((a,x)=>a+(+x.area||0),0),sPub=pub.reduce((a,x)=>a+(+x.area||0),0);
@@ -741,7 +742,7 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.secVal=null;S.cmp=null;S
   const box=incomplete&&miss.length?'<div class="alert" id="missingBox"><h3>정답을 내려면 아래 값이 필요합니다</h3><ul>'+miss.map(m=>'<li><b>'+esc(m.txt)+'</b>'+btn(m)+'</li>').join('')+'</ul></div>':'';
   const caution=!incomplete&&NL.yes&&!np&&!$('noNotice').checked?'<div class="alert caution"><h3>일괄고시 대상일 가능성</h3>홈택스 고시 단가를 넣기 전까지 이 금액은 참고용입니다.</div>':'';
   const v=$('verdict');v.className='verdict '+(incomplete?'todo':'done');
-  v.innerHTML='<div class="meta">'+meta+'</div><b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+(incomplete?(miss.length?'추가 입력 필요':'산정 불가'):won(concl))+'</div>'+(incomplete&&concl!=null?'<div class="meta">입력 전 참고값 '+won(concl)+' (아래 값을 넣으면 확정)</div>':'')+(S.supTxt&&(pu==='gift'||pu==='inh')&&!incomplete&&conclLabel.startsWith('시가')?'<div class="meta">'+esc(S.pickTxt||'')+'</div><div class="meta">'+esc(S.supTxt)+'</div>':'')+'<p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap">'+(concl!=null?'<button type="button" class="sm" onclick="openRep()">계산서 보기 · 인쇄 · 복사</button>':'')+((pu==='gift'||pu==='inh')&&(S.rt||[]).length?'<button type="button" class="ghost sm" onclick="openAll()">실거래 전체 목록 보기 ('+S.rt.length+'건)</button>':'')+'</p>'+((pu==='gift'||pu==='inh')&&S.cmp?cmpHtml():'')+box+caution+((pu==='gift'||pu==='inh')?(S.chkHtml||'')+(S.mvBox||'')+(S.apprBox||''):'')+'<p class="note">'+esc(conclNote)+'</p>';
+  v.innerHTML='<div class="meta">'+meta+'</div><b>'+esc(conclLabel)+'</b><div class="big" id="verdictValue">'+(incomplete?(miss.length?'추가 입력 필요':'산정 불가'):won(concl))+'</div>'+(incomplete&&concl!=null?'<div class="meta">입력 전 참고값 '+won(concl)+' (아래 값을 넣으면 확정)</div>':'')+(S.supTxt&&(pu==='gift'||pu==='inh')&&!incomplete&&conclLabel.startsWith('시가')?'<div class="meta">'+esc(S.pickTxt||'')+'</div><div class="meta">'+esc(S.supTxt)+'</div>':'')+'<p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap">'+(concl!=null?'<button type="button" class="sm" onclick="openRep()">계산서 보기 · 인쇄 · 복사</button>':'')+((pu==='gift'||pu==='inh')&&(S.rt||[]).length?'<button type="button" class="ghost sm" onclick="openAll()">실거래 전체 목록 보기 ('+S.rt.length+'건)</button>':'')+'</p>'+(S.vwDown?'<div class="alert caution"><h3>브이월드 응답 없음 — 일부 자동 조회 안 됨</h3>공시지가·대지권 면적·공동주택/개별주택가격을 자동으로 가져오지 못했습니다. 아래 빨간 상자의 값을 직접 넣으면 계산됩니다(공시지가는 부동산공시가격알리미, 대지권은 등기부). 브이월드가 복구되면 다시 조회하는 것을 권합니다.</div>':'')+((pu==='gift'||pu==='inh')&&S.cmp&&concl!=null?cmpHtml():'')+box+caution+((pu==='gift'||pu==='inh')?(S.chkHtml||'')+(S.mvBox||'')+(S.apprBox||''):'')+'<p class="note">'+esc(conclNote)+'</p>';
   v.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const el=$(b.dataset.go);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus()}}));
   S.text=rows.map(r=>r.map(c=>String(c).replace(/<[^>]+>/g,'')).join(' | ')).join('\n')+'\n결론: '+conclLabel+' '+won(concl);
 }
@@ -754,10 +755,10 @@ $('bUseSel').addEventListener('change',()=>{$('bUseSel').dataset.manual='1';auto
 ['lp','baseDate','purpose'].forEach(id=>$(id).addEventListener('change',()=>{autoIdx();calc()}));
 $('lp').addEventListener('input',()=>{autoIdx();calc()});
 $('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(S.text||'');$('copyMsg').textContent='복사했습니다.'}catch(e){$('copyMsg').textContent='복사가 막혔습니다. 표를 직접 선택해 복사하세요.'}});
-async function start(fn){$('status').innerHTML='';$('addrAlert').classList.add('hidden');$('go').disabled=true;prog('조회 중입니다… (10~20초)');try{await fn();prog('조회 완료')}catch(e){log(e.message,'warn');prog('조회 실패: '+e.message,'warn');if(/응답 시간 초과|응답 없음/.test(e.message)){const a=$('addrAlert');a.innerHTML='<h3>브이월드 서버가 응답하지 않습니다</h3>조회기 고장이 아니라 국토교통부 브이월드(주소 변환·공시지가 제공) 쪽 문제일 가능성이 큽니다. <a href="https://www.vworld.kr" target="_blank" rel="noopener">브이월드 접속 확인</a> 후 잠시 뒤 다시 조회하세요. 키를 바꾼 직후라면 인증키 설정도 확인하세요.';a.classList.remove('hidden')}else if(/주소|PNU|필지|변환/.test(e.message)&&window.openManual)window.openManual(e.message)}finally{$('go').disabled=false}}
+async function start(fn){S.vwDown=false;$('status').innerHTML='';$('addrAlert').classList.add('hidden');$('go').disabled=true;prog('조회 중입니다… (10~20초)');try{await fn();prog('조회 완료')}catch(e){log(e.message,'warn');prog('조회 실패: '+e.message,'warn');if(/응답 시간 초과|응답 없음/.test(e.message)){window.openManual&&window.openManual('');const a=$('addrAlert');a.innerHTML='<h3>브이월드 서버가 응답하지 않습니다</h3>조회기 고장이 아니라 국토교통부 브이월드(주소 변환·공시지가 제공) 쪽 문제일 가능성이 큽니다(<a href="https://www.vworld.kr" target="_blank" rel="noopener">접속 확인</a>). <b>그래도 진행하려면</b> 아래에 법정동코드·지번을 넣고 [이 값으로 조회]를 누르세요. 건축물대장·실거래가는 공공데이터포털에서 정상 조회되고, 공시지가·대지권·주택가격만 직접 입력하면 됩니다.';a.classList.remove('hidden')}else if(/주소|PNU|필지|변환/.test(e.message)&&window.openManual)window.openManual(e.message)}finally{$('go').disabled=false}}
 $('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(!q){log('주소를 입력하세요.','warn');return}
   const hos=$('ho').value.split(/[,，\s]+/).map(x=>x.trim()).filter(Boolean);$('batch').classList.add('hidden');S.batch=null;
-  start(async()=>{const{pnu,label}=await resolvePnu(q);
+  start(async()=>{const{pnu,label}=await resolveSafe(q);
     if(hos.length>1){const out=[];for(const h of hos){$('ho').value=h;try{await run(pnu,label);const c=S.ctx||{};out.push({ho:h,concl:c.concl,label:c.conclLabel||'',rep:S.ctx?repBuild():'',miss:!!document.querySelector('#verdict.todo')})}catch(err){out.push({ho:h,err:err.message})}}
       $('ho').value=hos.join(',');S.batch=out;showBatch();saveHist(q,label,null)}
     else{await run(pnu,label);saveHist(q,label,S.ctx&&S.ctx.concl)}})});
@@ -776,7 +777,7 @@ function openBatchRep(i){const b=S.batch;if(!b)return;let html;
 window.openBatchRep=openBatchRep;
 const HK='tl_hist';function getHist(){try{return JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){return []}}
 function saveHist(q,label,concl){try{const h=getHist().filter(x=>!(x.q===q&&x.dong===$('dong').value&&x.ho===$('ho').value&&x.purpose===$('purpose').value&&x.base===$('baseDate').value));
-  h.unshift({q,label,dong:$('dong').value,ho:$('ho').value,base:$('baseDate').value,purpose:$('purpose').value,concl,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem(HK,JSON.stringify(h.slice(0,30)));renderHist()}catch(e){}}
+  h.unshift({q,label,pnu:S.pnu,dong:$('dong').value,ho:$('ho').value,base:$('baseDate').value,purpose:$('purpose').value,concl,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem(HK,JSON.stringify(h.slice(0,30)));renderHist()}catch(e){}}
 function renderHist(){const h=getHist();$('histCnt').textContent=h.length?'('+h.length+')':'';const PN={gift:'증여',inh:'상속',trans:'양도',vat:'부가세'};
   $('histList').innerHTML=h.length?h.map((x,i)=>'<button type="button" data-i="'+i+'"><span>'+esc((x.label||x.q)+(x.dong?' '+x.dong+'동':'')+(x.ho?' '+x.ho+'호':''))+' · '+esc(PN[x.purpose]||'')+' · '+esc(x.base)+'</span><span>'+(x.concl!=null?esc(won(x.concl)):'')+' <small>'+esc(x.at)+'</small></span></button>').join(''):'<span class="note">아직 없음</span>';
   $('histList').querySelectorAll('button').forEach(bt=>bt.addEventListener('click',()=>{const x=getHist()[+bt.dataset.i];$('q').value=x.q;$('dong').value=x.dong||'';$('ho').value=x.ho||'';$('baseDate').value=x.base||'';$('purpose').value=x.purpose;purposeUi();$('histBox').open=false;$('f').requestSubmit()}))}
@@ -886,6 +887,11 @@ window.openManual=openManual;$('toManual').addEventListener('click',e=>{e.preven
 function cmpHtml(){const c=S.cmp;if(!c)return '';const sh=S.share;
   return '<div class="cmp"><div class="cmpH">평가액 비교 — 최종 적용액 표시</div><table><tbody>'+c.L.map(x=>'<tr class="'+(x.fin?'fin':'')+(x.sub?' sub':'')+'"><td>'+(x.sub?'└ ':'')+esc(x.n)+(x.note?'<div class="note">'+esc(x.note)+'</div>':'')+'</td><td class="n">'+won(x.v)+'</td><td class="tag2">'+(x.fin?'<b>✔ 최종 적용</b>':x.on?'↑ 보충적에 반영':'')+'</td></tr>').join('')
    +(sh?'<tr class="fin"><td>지분 '+esc(sh.txt)+' 적용</td><td class="n">'+won(Math.floor(sh.full*sh.v))+'</td><td class="tag2"><b>최종</b></td></tr>':'')+'</tbody></table><div class="note">'+esc(S.chkTxt||'')+'</div></div>'}
+
+async function resolveSafe(q){try{return await resolvePnu(q)}catch(e){
+  if(/응답 시간 초과|응답 없음|script|네트워크/.test(e.message)){const h=getHist().find(x=>x.q===q&&x.pnu);if(h){log('브이월드 응답 없음 — 최근 조회 기록의 지번(PNU '+h.pnu+')으로 진행합니다.','warn');S.vwDown=true;return {pnu:h.pnu,label:h.label||q}}
+    const err=new Error('브이월드 응답 없음');err.vw=true;throw err}
+  throw e}}
 purposeUi();
 }
 </script>
