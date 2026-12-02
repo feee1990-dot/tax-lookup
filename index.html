@@ -298,6 +298,7 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
     <div class="grid g-keys" style="margin-top:10px">
       <div><label for="kData">공공데이터포털 일반 인증키</label><input id="kData" type="password" autocomplete="off" placeholder="붙여넣기"></div>
       <div><label for="kVw">브이월드 인증키</label><input id="kVw" type="password" autocomplete="off" placeholder="붙여넣기"></div>
+      <div><label for="kJuso">도로명주소 검색API 승인키 (선택 — 브이월드 장애 대비)</label><input id="kJuso" type="password" autocomplete="off" placeholder="business.juso.go.kr 발급키"></div>
       <button id="saveKeys" type="button">저장</button>
     </div>
     <p class="note">저장한 키는 다시 표시되지 않습니다. 빈 칸으로 저장하면 기존 키를 유지합니다.</p>
@@ -319,7 +320,7 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const keyData=()=>store.get('tl_kData'),keyVw=()=>store.get('tl_kVw');
+const keyData=()=>store.get('tl_kData'),keyVw=()=>store.get('tl_kVw'),keyJuso=()=>store.get('tl_kJuso');
 const num=v=>{const s=String(v??'').replace(/[^0-9.\-]/g,'');return s===''||isNaN(+s)?null:+s};
 const won=v=>v==null?'-':Math.round(v).toLocaleString('ko-KR')+'원';
 const fmt=v=>v==null?'-':(Math.round(v*1e4)/1e4).toLocaleString('ko-KR');
@@ -327,8 +328,8 @@ const digits=s=>String(s??'').replace(/[^0-9]/g,'');
 const fmtDay=s=>/^\d{8}$/.test(s||'')?s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6):(s||'-');
 const S={};
 
-function showKeyState(){const miss=[!keyData()&&'공공데이터포털',!keyVw()&&'브이월드'].filter(Boolean);const ka=$('keyAlert');if(miss.length){ka.classList.remove('hidden');ka.innerHTML='<h3>인증키가 없습니다: '+miss.join(', ')+'</h3>이 브라우저에 키를 한 번 저장해야 조회됩니다.<button type="button" id="keyGo">키 저장하러 가기</button>';$('keyGo').onclick=()=>{$('keyBox').open=true;$('keyBox').scrollIntoView({behavior:'smooth'});$('kData').focus()}}else{ka.classList.add('hidden')}$('keyState').textContent='인증키 설정 — 공공데이터포털: '+(keyData()?'저장됨':'없음')+' / 브이월드: '+(keyVw()?'저장됨':'없음');if(!keyData())$('keyBox').open=true}
-$('saveKeys').addEventListener('click',()=>{const a=$('kData').value.trim(),b=$('kVw').value.trim();if(a)store.set('tl_kData',a);if(b)store.set('tl_kVw',b);$('kData').value='';$('kVw').value='';showKeyState();log('인증키를 이 브라우저에 저장했습니다.','ok')});
+function showKeyState(){const miss=[!keyData()&&'공공데이터포털',!keyVw()&&'브이월드'].filter(Boolean);const ka=$('keyAlert');if(miss.length){ka.classList.remove('hidden');ka.innerHTML='<h3>인증키가 없습니다: '+miss.join(', ')+'</h3>이 브라우저에 키를 한 번 저장해야 조회됩니다.<button type="button" id="keyGo">키 저장하러 가기</button>';$('keyGo').onclick=()=>{$('keyBox').open=true;$('keyBox').scrollIntoView({behavior:'smooth'});$('kData').focus()}}else{ka.classList.add('hidden')}$('keyState').textContent='인증키 설정 — 공공데이터포털: '+(keyData()?'저장됨':'없음')+' / 브이월드: '+(keyVw()?'저장됨':'없음')+' / 도로명주소: '+(keyJuso()?'저장됨':'없음(선택)');if(!keyData())$('keyBox').open=true}
+$('saveKeys').addEventListener('click',()=>{const a=$('kData').value.trim(),b=$('kVw').value.trim(),c=$('kJuso').value.trim();if(a)store.set('tl_kData',a);if(b)store.set('tl_kVw',b);if(c)store.set('tl_kJuso',c);$('kData').value='';$('kVw').value='';$('kJuso').value='';showKeyState();log('인증키를 이 브라우저에 저장했습니다.','ok')});
 showKeyState();
 $('baseDate').value=new Date().toISOString().slice(0,10);
 function log(msg,cls){const li=document.createElement('li');li.textContent=msg;if(cls)li.className=cls;$('status').appendChild(li)}
@@ -889,7 +890,17 @@ function cmpHtml(){const c=S.cmp;if(!c)return '';const sh=S.share;
   return '<div class="cmp"><div class="cmpH">평가액 비교 — 최종 적용액 표시</div><table><tbody>'+c.L.map(x=>'<tr class="'+(x.fin?'fin':'')+(x.sub?' sub':'')+'"><td>'+(x.sub?'└ ':'')+esc(x.n)+(x.note?'<div class="note">'+esc(x.note)+'</div>':'')+'</td><td class="n">'+won(x.v)+'</td><td class="tag2">'+(x.fin?'<b>✔ 최종 적용</b>':x.on?'↑ 보충적에 반영':'')+'</td></tr>').join('')
    +(sh?'<tr class="fin"><td>지분 '+esc(sh.txt)+' 적용</td><td class="n">'+won(Math.floor(sh.full*sh.v))+'</td><td class="tag2"><b>최종</b></td></tr>':'')+'</tbody></table><div class="note">'+esc(S.chkTxt||'')+'</div></div>'}
 
-async function resolveSafe(q){try{return await resolvePnu(q)}catch(e){
+async function jusoPnu(q){const k=keyJuso();if(!k)return null;
+  const u='https://business.juso.go.kr/addrlink/addrLinkApi.do?confmKey='+encodeURIComponent(k)+'&currentPage=1&countPerPage=5&resultType=json&keyword='+encodeURIComponent(q);
+  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),10000);
+  try{const d=await fetch(u,{signal:ctl.signal}).then(r=>r.json());const c=d.results&&d.results.common;if(c&&c.errorCode!=='0')throw new Error('도로명주소 API: '+c.errorMessage);
+    const j=(d.results.juso||[])[0];if(!j||!/^\d{10}$/.test(j.admCd||''))return null;
+    const pnu=j.admCd+(j.mtYn==='1'?'2':'1')+String(+j.lnbrMnnm||0).padStart(4,'0')+String(+j.lnbrSlno||0).padStart(4,'0');
+    log('도로명주소 API로 지번 변환: '+j.jibunAddr+' → PNU '+pnu,'ok');const sl=+j.lnbrSlno||0;return {pnu,label:[j.siNm,j.sggNm,j.emdNm,j.liNm].filter(Boolean).join(' ')+' '+(j.mtYn==='1'?'산 ':'')+(+j.lnbrMnnm)+(sl?'-'+sl:'')}}finally{clearTimeout(tm)}}
+async function resolveSafe(q){
+  if(!keyVw()&&keyJuso()){const r=await jusoPnu(q);if(r)return r}
+  try{return await resolvePnu(q)}catch(e){
+  if(keyJuso()){try{const r=await jusoPnu(q);if(r){S.vwDown=S.vwDown||/응답|시간 초과|script/.test(e.message);return r}}catch(e2){log(e2.message,'warn')}}
   if(/응답 시간 초과|응답 없음|script|네트워크/.test(e.message)){const h=getHist().find(x=>x.q===q&&x.pnu);if(h){log('브이월드 응답 없음 — 최근 조회 기록의 지번(PNU '+h.pnu+')으로 진행합니다.','warn');S.vwDown=true;return {pnu:h.pnu,label:h.label||q}}
     const err=new Error('브이월드 응답 없음');err.vw=true;throw err}
   throw e}}
