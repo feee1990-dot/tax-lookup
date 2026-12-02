@@ -667,7 +667,7 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.apprWarn=false;S.apprBox
         add('다주택 중과 검토','조정대상지역 '+(isAdj?'예':'아니오')+(adjSel==='auto'?'(주소 자동)':'')+' / 양도일 '+esc(d)+(c?' / 계약일 '+esc(c):''),'<b>'+res+'</b>',msg);
       }else if(hc==null)add('비과세·중과 검토','세대 보유 주택 수 미입력','-','양도 주택이면 "세대 보유 주택 수"를 입력해야 1세대1주택 비과세·다주택 중과를 판단');
     }
-    conclLabel='양도 당시 기준시가';conclNote='실지거래가액 과세가 원칙이며, 기준시가는 환산취득가액·필요경비 개산공제 등에 씁니다. 취득 당시 기준시가는 취득연도 고시로 따로 확인하세요.';
+    conclLabel='양도 당시 기준시가';conclNote='실지거래가액 과세가 원칙이며, 기준시가는 환산취득가액·필요경비 개산공제 등에 씁니다. 취득 당시 기준시가는 아래 [취득 당시 기준시가] 칸에 취득일을 넣고 조회하세요.';
   }else if(pu==='vat'){
     const sup=num($('supply').value),al=num($('apLand').value),ab=num($('apBld').value),cL=$('ctYn').value==='y'?num($('ctLand').value):null,cB=$('ctYn').value==='y'?num($('ctBld').value):null;const vinc=$('vatInc').value==='incl';const exc=$('vatExc').value;
     add('공급계약일 (기준시가 기준일)',esc(base),'','시행령 §64①1: 공급계약일 현재의 기준시가');
