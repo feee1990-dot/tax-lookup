@@ -754,7 +754,7 @@ $('bUseSel').addEventListener('change',()=>{$('bUseSel').dataset.manual='1';auto
 ['lp','baseDate','purpose'].forEach(id=>$(id).addEventListener('change',()=>{autoIdx();calc()}));
 $('lp').addEventListener('input',()=>{autoIdx();calc()});
 $('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(S.text||'');$('copyMsg').textContent='복사했습니다.'}catch(e){$('copyMsg').textContent='복사가 막혔습니다. 표를 직접 선택해 복사하세요.'}});
-async function start(fn){$('status').innerHTML='';$('addrAlert').classList.add('hidden');$('go').disabled=true;prog('조회 중입니다… (10~20초)');try{await fn();prog('조회 완료')}catch(e){log(e.message,'warn');prog('조회 실패: '+e.message,'warn');if(/주소|PNU|필지|변환/.test(e.message)&&window.openManual)window.openManual(e.message)}finally{$('go').disabled=false}}
+async function start(fn){$('status').innerHTML='';$('addrAlert').classList.add('hidden');$('go').disabled=true;prog('조회 중입니다… (10~20초)');try{await fn();prog('조회 완료')}catch(e){log(e.message,'warn');prog('조회 실패: '+e.message,'warn');if(/응답 시간 초과|응답 없음/.test(e.message)){const a=$('addrAlert');a.innerHTML='<h3>브이월드 서버가 응답하지 않습니다</h3>조회기 고장이 아니라 국토교통부 브이월드(주소 변환·공시지가 제공) 쪽 문제일 가능성이 큽니다. <a href="https://www.vworld.kr" target="_blank" rel="noopener">브이월드 접속 확인</a> 후 잠시 뒤 다시 조회하세요. 키를 바꾼 직후라면 인증키 설정도 확인하세요.';a.classList.remove('hidden')}else if(/주소|PNU|필지|변환/.test(e.message)&&window.openManual)window.openManual(e.message)}finally{$('go').disabled=false}}
 $('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(!q){log('주소를 입력하세요.','warn');return}
   const hos=$('ho').value.split(/[,，\s]+/).map(x=>x.trim()).filter(Boolean);$('batch').classList.add('hidden');S.batch=null;
   start(async()=>{const{pnu,label}=await resolvePnu(q);
