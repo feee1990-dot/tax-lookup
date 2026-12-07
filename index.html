@@ -340,7 +340,7 @@ const vwBase=()=>'&key='+encodeURIComponent(keyVw())+'&domain='+encodeURICompone
 async function vSearch(query,category){
   const d=await jsonp('https://api.vworld.kr/req/search?service=search&request=search&version=2.0&size=10&page=1&type=address&format=json&errorformat=json&category='+category+'&query='+encodeURIComponent(query)+vwBase());
   const r=d&&d.response;if(!r)throw new Error('브이월드 응답 형식 이상');
-  if(r.status==='ERROR')throw new Error('브이월드 오류: '+(r.error&&(r.error.text||r.error.code)||''));
+  if(r.status==='ERROR'){const c=String(r.error&&r.error.code||''),t=String(r.error&&r.error.text||'');if(/KEY/i.test(c)||/인증키|키/.test(t))throw new Error('브이월드 인증키 오류(만료·미등록 가능): '+(t||c));throw new Error('브이월드 오류: '+(t||c))}
   return (r.result&&r.result.items)||[];
 }
 async function resolvePnu(q){
@@ -757,7 +757,7 @@ $('bUseSel').addEventListener('change',()=>{$('bUseSel').dataset.manual='1';auto
 ['lp','baseDate','purpose'].forEach(id=>$(id).addEventListener('change',()=>{autoIdx();calc()}));
 $('lp').addEventListener('input',()=>{autoIdx();calc()});
 $('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(S.text||'');$('copyMsg').textContent='복사했습니다.'}catch(e){$('copyMsg').textContent='복사가 막혔습니다. 표를 직접 선택해 복사하세요.'}});
-async function start(fn){S.vwDown=false;S.bldDown=false;$('status').innerHTML='';$('addrAlert').classList.add('hidden');$('go').disabled=true;prog('조회 중입니다… (10~20초)');try{await fn();prog('조회 완료')}catch(e){log(e.message,'warn');prog('조회 실패: '+e.message,'warn');if(/응답 시간 초과|응답 없음/.test(e.message)){window.openManual&&window.openManual('');const a=$('addrAlert');a.innerHTML='<h3>브이월드 서버가 응답하지 않습니다</h3>조회기 고장이 아니라 국토교통부 브이월드(주소 변환·공시지가 제공) 쪽 문제일 가능성이 큽니다(<a href="https://www.vworld.kr" target="_blank" rel="noopener">접속 확인</a>). <b>그래도 진행하려면</b> 아래에 법정동코드·지번을 넣고 [이 값으로 조회]를 누르세요. 건축물대장·실거래가는 공공데이터포털에서 정상 조회되고, 공시지가·대지권·주택가격만 직접 입력하면 됩니다.';a.classList.remove('hidden')}else if(/주소|PNU|필지|변환/.test(e.message)&&window.openManual)window.openManual(e.message)}finally{$('go').disabled=false}}
+async function start(fn){S.vwDown=false;S.bldDown=false;$('status').innerHTML='';$('addrAlert').classList.add('hidden');$('go').disabled=true;prog('조회 중입니다… (10~20초)');try{await fn();prog('조회 완료')}catch(e){log(e.message,'warn');prog('조회 실패: '+e.message,'warn');if(/브이월드 인증키 오류/.test(e.message)){window.openManual&&window.openManual('');const a=$('addrAlert');a.innerHTML='<h3>브이월드 인증키를 확인하세요</h3>'+esc(e.message)+'<br>키 만료라면 <a href="https://www.vworld.kr" target="_blank" rel="noopener">vworld.kr</a> › 마이포털 › 나의 오픈API › 인증키관리에서 연장(만료 전, 개발키 최대 3회)하거나 새로 발급받아 [인증키 설정]에 저장하세요. 그 사이에는 아래 지번 직접 입력으로 건축물대장·실거래가는 조회됩니다.';a.classList.remove('hidden')}else if(/응답 시간 초과|응답 없음/.test(e.message)){window.openManual&&window.openManual('');const a=$('addrAlert');a.innerHTML='<h3>브이월드 서버가 응답하지 않습니다</h3>조회기 고장이 아니라 국토교통부 브이월드(주소 변환·공시지가 제공) 쪽 문제일 가능성이 큽니다(<a href="https://www.vworld.kr" target="_blank" rel="noopener">접속 확인</a>). <b>그래도 진행하려면</b> 아래에 법정동코드·지번을 넣고 [이 값으로 조회]를 누르세요. 건축물대장·실거래가는 공공데이터포털에서 정상 조회되고, 공시지가·대지권·주택가격만 직접 입력하면 됩니다.';a.classList.remove('hidden')}else if(/주소|PNU|필지|변환/.test(e.message)&&window.openManual)window.openManual(e.message)}finally{$('go').disabled=false}}
 $('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(!q){log('주소를 입력하세요.','warn');return}
   const hos=$('ho').value.split(/[,，\s]+/).map(x=>x.trim()).filter(Boolean);$('batch').classList.add('hidden');S.batch=null;
   start(async()=>{const{pnu,label}=await resolveSafe(q);
