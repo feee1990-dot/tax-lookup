@@ -146,7 +146,7 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
     <div><label for="q">주소 (지번 또는 도로명)</label><input id="q" placeholder="예: 인천 서해구 가정동 617-3" autocomplete="off"></div>
     <div><label for="dong">동</label><input id="dong" placeholder="선택" autocomplete="off"></div>
     <div><label for="ho">호</label><input id="ho" placeholder="예: 409 / 여러 호: 401,402" autocomplete="off"></div>
-    <div><label for="baseDate">평가기준일</label><input id="baseDate" type="date"></div>
+    <div><label for="baseDate">평가기준일</label><input id="baseDate" type="date" min="1900-01-01" max="9999-12-31"></div>
     <div><label for="purpose">평가 목적</label><select id="purpose"><option value="gift">증여세</option><option value="inh">상속세</option><option value="trans">양도세</option><option value="vat">부가세 안분</option></select></div>
     <button id="go" type="submit">조회</button>
   </form>
@@ -208,7 +208,7 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
         <div><label for="rentChk">임대 여부 확인</label><select id="rentChk"><option value="">미확인</option><option value="none">임대 없음 (확인함)</option><option value="yes">임대 중 → 보증금·월세 입력</option></select></div>
         <div><label for="secChk">담보 여부 확인 (등기부)</label><select id="secChk"><option value="">미확인</option><option value="none">근저당·전세권 등 없음 (확인함)</option><option value="yes">있음 → 아래 담보 칸 입력</option></select></div>
         <div><label for="mv">해당 재산 매매·감정가액 (원)</label><input id="mv" inputmode="numeric" placeholder="있으면 최우선 적용"></div>
-        <div><label for="mvDate">그 가액의 기준일</label><input id="mvDate" type="date"></div>
+        <div><label for="mvDate">그 가액의 기준일</label><input id="mvDate" type="date" min="1900-01-01" max="9999-12-31"></div>
         <div><label for="deposit">임대보증금 (원)</label><input id="deposit" inputmode="numeric"></div>
         <div><label for="rent">월 임대료 (원)</label><input id="rent" inputmode="numeric"></div>
         <div><label for="estMv">예상 시가 (참고 — 감정평가 대상 판단용)</label><input id="estMv" inputmode="numeric" placeholder="비우면 실거래 ㎡당 중간값으로 추정"></div>
@@ -228,14 +228,14 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
         <div><label for="hCnt">세대 보유 주택 수 (양도 주택 포함)</label><input id="hCnt" inputmode="numeric" placeholder="예: 2"></div>
         <div><label for="rCnt">조합원입주권·분양권 수</label><input id="rCnt" inputmode="numeric" placeholder="0"></div>
         <div><label for="adj">양도일 현재 조정대상지역</label><select id="adj"><option value="auto">자동 판단(주소)</option><option value="y">예</option><option value="n">아니오</option></select></div>
-        <div><label for="ctrDate">매매계약일 (유예 경과조치 확인용)</label><input id="ctrDate" type="date"></div>
+        <div><label for="ctrDate">매매계약일 (유예 경과조치 확인용)</label><input id="ctrDate" type="date" min="1900-01-01" max="9999-12-31"></div>
         <div><label for="sale">양도 실지거래가액 (원, 고가주택 판단)</label><input id="sale" inputmode="numeric"></div>
       </div>
       <p class="note">양도일은 위 평가기준일로 봅니다. 조정대상지역 자동 판단은 2026-07-01 기준 지정 목록(서울 25개 구, 경기 과천·광명·성남 분당·수정·중원·수원 영통·장안·팔달·안양 동안·용인 수지·기흥·의왕·하남·화성 동탄·구리)으로 하며, 지정·해제가 수시로 바뀌므로 양도일 현재 국토교통부 고시를 다시 확인해야 합니다.</p>
     </fieldset>
     <fieldset id="acqBox"><legend>취득 당시 기준시가 (양도 — 환산취득가액·취득가액 안분용)</legend>
       <div class="grid g-4">
-        <div><label for="acqDate">취득일</label><input id="acqDate" type="date"></div>
+        <div><label for="acqDate">취득일</label><input id="acqDate" type="date" min="1900-01-01" max="9999-12-31"></div>
         <div><label for="acqNotice">취득 당시 홈택스 고시 단가 (원/㎡, 일괄고시 건물만)</label><input id="acqNotice" inputmode="numeric"></div>
         <div style="align-self:end"><button type="button" id="acqGo" class="sm">취득 당시 조회</button></div>
       </div>
@@ -257,6 +257,13 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
   </section>
 
 
+
+  <section id="histSec" class="hidden">
+    <h2>공시가격 연혁 (연도별 전체)</h2>
+    <p class="note" id="histNote">주소를 조회하면 이 필지의 연도별 개별공시지가(공시일 포함)와 주택가격을 모두 불러옵니다. [적용]을 누르면 그 값으로 계산합니다.</p>
+    <p><button type="button" id="histPrint" class="ghost sm">공시가격 연혁만 출력 (인쇄·PDF·복사)</button></p>
+    <div id="histOut"></div>
+  </section>
 
   <section id="rtSec" class="hidden">
     <h2>실거래가 (국토교통부)</h2>
@@ -463,7 +470,7 @@ async function run(pnu,label){
   if(lc.lndcgrCodeNm)S.jimok=lc.lndcgrCodeNm;
   if((!r.title.length||!S.coll)&&lc.lndpclAr)$('landShare').value=lc.lndpclAr;
   // 토지특성(공시지가)이 없는 필지: 토지이동 이력으로 사유(분할·합병·지목변경 등)·면적·지목을 확인하고, 분할이면 분할 전 지번의 공시지가를 참고로 조회
-  S.lmv=null;if(keyVw()&&!lc.pblntfPclnd){try{const mv=await nedAlt('getLandMoveAttr',pnu,'');if(mv.length){
+  S.lmv=null;S.lpVia=null;if(keyVw()&&!lc.pblntfPclnd){try{const mv=await nedAlt('getLandMoveAttr',pnu,'');if(mv.length){
     const ms=mv.slice().sort((a,b)=>String(b.ladMvmnDe||'').localeCompare(String(a.ladMvmnDe||'')));const last=ms[0];const chg=ms.find(x=>!/행정구역/.test(x.ladMvmnPrvonshCodeNm||''))||last;
     S.lmv={de:chg.ladMvmnDe||'',why:chg.ladMvmnPrvonshCodeNm||'',ar:num(last.lndpclAr),jm:last.lndcgrCodeNm||''};
     if(S.lmv.jm&&!S.jimok)S.jimok=S.lmv.jm;
@@ -471,7 +478,9 @@ async function run(pnu,label){
     const pm=(S.lmv.why.match(/(\d+(?:-\d+)?)번에서\s*분할/)||[])[1];
     if(pm){const [pb,pj]=pm.split('-');const pp=pnu.slice(0,11)+pb.padStart(4,'0')+String(pj||'0').padStart(4,'0');const py=lpYearFor($('baseDate').value);let pr=[];for(const y of [py,py-1]){pr=await nedAlt('getIndvdLandPriceAttr',pp,'&stdrYear='+y);if(pr.length)break}
       if(pr[0])S.lmv.parent={jb:pm,lp:num(pr[0].pblntfPclnd),y:pr[0].stdrYear}}
-    log('토지이동: '+S.lmv.de+' '+S.lmv.why+' / '+(S.lmv.ar||'-')+'㎡ '+S.lmv.jm+' — 이 필지는 공시지가 자료 없음','warn')}}catch(e){log('토지이동 조회: '+e.message,'warn')}}
+    log('토지이동: '+S.lmv.de+' '+S.lmv.why+' / '+(S.lmv.ar||'-')+'㎡ '+S.lmv.jm+' — 이 필지는 공시지가 자료 없음','warn');
+    // 분할·등록전환 필지: 그 필지 공시지가가 나오기 전이면 원래 지번 공시지가 적용(확인 필요로 표시)
+    if(!num($('lp').value)){const t=await traceParent(pnu,$('baseDate').value);if(t){$('lp').value=t.lp;$('lpYear').value=t.y;S.lpVia=t.via;S.lpBy=t.y;S.lpBase=$('baseDate').value;log('원래 지번 '+t.via+' '+t.y+'년 공시지가 '+t.lp+'원/㎡ 적용 (확인 필요)','warn')}}}}catch(e){log('토지이동 조회: '+e.message,'warn')}}
   if(r.title.length&&!S.coll){S.genNote='일반건축물(집합건물 아님): 토지는 필지 전체 '+(lc.lndpclAr?fmt(+lc.lndpclAr)+'㎡':'')+', 건물은 연면적 '+(t.totArea?fmt(+t.totArea)+'㎡':'')+(r.title.length>1?' — 한 필지에 건물 '+r.title.length+'동: 동 입력 확인':'')}
   let hp='',hpNote='';const dg=x=>digits(x);
   if((r.apt||[]).length){const m=r.apt.filter(a=>dg(a.hoNm)===dg(ho)&&(!dong||!dg(a.dongNm)||dg(a.dongNm)===dg(dong)));const a0=m[0];S.aptRow=a0||null;if(a0){hp=a0.pblntfPc||a0.housePc||'';hpNote='공동주택가격 '+(a0.stdrYear||'')+' '+(a0.dongNm||'')+' '+(a0.hoNm||'')}}
@@ -496,8 +505,8 @@ async function run(pnu,label){
   $('rtType').value=!r.title.length?'land':/아파트/.test(u)?'apt':/오피스텔/.test(u)?'offi':/다세대|연립/.test(u)?'rh':/단독|다가구|다중주택/.test(u)?'sh':'nrg';
   const [a,b]=rangeFor($('purpose').value,$('baseDate').value);$('rtFrom').value=a;$('rtTo').value=b;
   nedLinks();autoIdx();
-  ['evalSec','nedSec','calcSec','rtSec','detailSec','verdict','summary'].forEach(id=>$(id).classList.remove('hidden'));
-  purposeUi();calc();await runRt();
+  ['evalSec','histSec','nedSec','calcSec','rtSec','detailSec','verdict','summary'].forEach(id=>$(id).classList.remove('hidden'));
+  purposeUi();calc();loadHistory().catch(e=>{$('histOut').innerHTML='<p class="note warn">공시가격 연혁 조회 실패: '+esc(e.message)+'</p>'});await runRt();
 }
 
 async function loadComplex(){S.cplx=null;if(!S.aptRow||!keyVw())return;try{const y=S.aptRow.stdrYear;let all=await nedAll('getApartHousingPriceAttr','&pnu='+S.pnu+'&stdrYear='+y,6);if(!all.length&&oldPnu(S.pnu))all=await nedAll('getApartHousingPriceAttr','&pnu='+oldPnu(S.pnu)+'&stdrYear='+y,6);S.cplx=all;log('단지 공동주택가격: '+all.length+'호','ok')}catch(e){log('단지 공동주택가격: '+e.message,'warn')}}
@@ -522,6 +531,60 @@ async function runRt(){
   calc();
 }
 
+// ── 공시가격 연혁: 연도 없이 조회하면 전 연도가 한 번에 옴. 행정구역 변경 전 연도는 구 코드로만 있어 둘 다 조회해 합침 ──
+async function nedBoth(op,pnu,extra){const a=await ned(op,'&pnu='+pnu+(extra||''));const o=oldPnu(pnu);const b=o?await ned(op,'&pnu='+o+(extra||'')):[];return a.concat(b)}
+async function parentChain(pnu){const out=[];let cur=pnu;for(let i=0;i<4;i++){const mv=await nedAlt('getLandMoveAttr',cur,'');
+  const rec=mv.slice().sort((a,b)=>String(a.ladMvmnDe||'').localeCompare(String(b.ladMvmnDe||''))).find(m=>/번에서\s*(분할|등록전환)/.test(m.ladMvmnPrvonshCodeNm||''));if(!rec)break;
+  const m=String(rec.ladMvmnPrvonshCodeNm).match(/(산\s*)?(\d+)(?:-(\d+))?번에서\s*(분할|등록전환)/);if(!m)break;
+  const par=cur.slice(0,10)+(m[1]?'2':'1')+m[2].padStart(4,'0')+String(m[3]||'0').padStart(4,'0');
+  out.push({pnu:par,jb:(m[1]?'산':'')+m[2]+(m[3]?'-'+m[3]:''),de:rec.ladMvmnDe||'',why:m[4]});cur=par}return out}
+function histPick(rows,d){if(!d)return null;const ok=rows.filter(r=>r.de&&r.de<=d);return ok.length?ok[0]:null} // rows: 최신순
+async function loadHistory(){const tok=S.histTok=(S.histTok||0)+1;const pnu=S.pnu;if(!pnu||!keyVw()){$('histOut').innerHTML='<p class="note">브이월드 키가 없어 조회할 수 없습니다.</p>';return}
+  $('histOut').innerHTML='<p class="note">공시가격 연혁 불러오는 중…</p>';
+  const key=r=>r.stdrYear+'-'+String(+r.stdrMt||1).padStart(2,'0');
+  const norm=(r,src)=>({y:+r.stdrYear,mt:String(+r.stdrMt||1).padStart(2,'0'),lp:num(r.pblntfPclnd),de:String(r.pblntfDe||'').slice(0,10),src});
+  const seen=new Set();let land=[];
+  for(const r of await nedBoth('getIndvdLandPriceAttr',pnu)){const k=key(r);if(seen.has(k)||num(r.pblntfPclnd)==null)continue;seen.add(k);land.push(norm(r,'이 필지'))}
+  let chain=[];try{chain=await parentChain(pnu)}catch(e){}
+  for(const c of chain){for(const r of await nedBoth('getIndvdLandPriceAttr',c.pnu)){const k=key(r);if(seen.has(k)||num(r.pblntfPclnd)==null)continue;seen.add(k);land.push(norm(r,'원래 지번 '+c.jb+' ('+c.de+' '+c.why+' 전)'))}}
+  land.sort((a,b)=>b.y-a.y||b.mt.localeCompare(a.mt));
+  let hs=[],hKind='';
+  if(S.ho&&(S.aptRow||/아파트|공동주택|다세대|연립/.test((S.use||'')+' '+(S.etcUse||'')))){hKind='공동주택가격';for(const v of unitVariants(S.dong,S.ho)){const r=await nedBoth('getApartHousingPriceAttr',pnu,v);const m=r.filter(a=>digits(a.hoNm)===digits(S.ho));if(m.length){hs=m;break}}}
+  else if(!S.ho&&/단독|다가구|다중주택/.test((S.use||'')+' '+(S.etcUse||''))){hKind='개별주택가격';hs=await nedBoth('getIndvdHousingPriceAttr',pnu)}
+  const hSeen=new Set();const house=[];for(const r of hs){const k=key(r);if(hSeen.has(k))continue;hSeen.add(k);const v=num(r.pblntfPc||r.housePc);if(v!=null){const mt=String(+r.stdrMt||1).padStart(2,'0');house.push({y:+r.stdrYear,mt,v,ar:r.prvuseAr||'',de:+r.stdrYear+(mt==='01'?'-04-30':'-09-30')})}}
+  house.sort((a,b)=>b.y-a.y||b.mt.localeCompare(a.mt));
+  if(tok!==S.histTok)return;S.hist={land,house,hKind,chain};renderHistory()}
+function renderHistory(){const H=S.hist;if(!H)return;const ls=num($('landShare').value);const base=$('baseDate').value,acq=$('acqDate').value;
+  const pb=histPick(H.land,base),pa=histPick(H.land,acq),hb=histPick(H.house,base),ha=histPick(H.house,acq);
+  let h='';
+  if(H.land.length){h+='<h3 style="font-size:15px;margin:8px 0 4px">개별공시지가 ('+H.land.length+'건)</h3><table id="tbl-hist-land"><tr><th>기준연도</th><th>기준일</th><th>공시지가 (원/㎡)</th><th>공시일</th><th>× 면적'+(ls?' '+fmt(ls)+'㎡':'')+' (원)</th><th>지번</th><th>해당</th><th></th></tr>'
+    +H.land.map((r,i)=>{const tag=[r===pb?'평가기준일 현재':'',r===pa?'취득일 현재':''].filter(Boolean).join(' · ');
+      return '<tr'+(tag?' class="hi"':'')+'><td>'+r.y+'</td><td>'+r.y+'-'+r.mt+'-01</td><td class="r">'+fmt(r.lp)+'</td><td>'+esc(r.de||'-')+'</td><td class="r">'+(ls?fmt(Math.round(r.lp*ls)):'-')+'</td><td>'+esc(r.src)+'</td><td>'+esc(tag)+'</td><td><button type="button" class="sm ghost" data-hl="'+i+'">적용</button></td></tr>'}).join('')+'</table>'
+    +'<p class="note">공시일 이후에 그 연도 값이 적용됩니다(공시일 전이면 직전 값, 소득세법 시행령 §164③). "원래 지번" 행은 이 필지가 분할 등으로 생기기 전 연도에 원래 지번의 값을 보여 준 것입니다 — 분할 전 모지번 값 적용은 확인 필요(분할로 토지 특성이 크게 달라졌으면 세무서장 평가, 소득세법 시행령 §164①2 / 상증법 시행령 §50①2).'+(H.land.some(r=>r.mt==='07')?' 기준일 07-01 행은 분할·합병 등으로 따로 공시된 값입니다.':'')+'</p>'}
+  else h+='<p class="note">개별공시지가 자료가 없습니다(브이월드 국가중점). 부동산공시가격알리미에서 확인하세요.</p>';
+  if(H.hKind){h+='<h3 style="font-size:15px;margin:12px 0 4px">'+H.hKind+' ('+H.house.length+'건)</h3>';
+    h+=H.house.length?'<table id="tbl-hist-house"><tr><th>기준연도</th><th>기준일</th><th>주택가격 (원)</th>'+(H.hKind==='공동주택가격'?'<th>전용면적 ㎡</th>':'')+'<th>공시일 (법정 기한)</th><th>해당</th><th></th></tr>'+H.house.map((r,i)=>{const tag=[r===hb?'평가기준일 현재':'',r===ha?'취득일 현재':''].filter(Boolean).join(' · ');return '<tr'+(tag?' class="hi"':'')+'><td>'+r.y+'</td><td>'+r.y+'-'+r.mt+'-01</td><td class="r">'+fmt(r.v)+'</td>'+(H.hKind==='공동주택가격'?'<td class="r">'+esc(r.ar||'-')+'</td>':'')+'<td>'+r.de+'</td><td>'+esc(tag)+'</td><td><button type="button" class="sm ghost" data-hh="'+i+'">적용</button></td></tr>'}).join('')+'</table><p class="note">주택가격 자료에는 실제 공시일이 없어 법정 공시기한을 넣었습니다: 1월 1일 기준분은 4월 30일, 6월 1일 기준분(그해 1/1~5/31 신축·분할 등)은 9월 30일(부동산공시법 시행령 §38①·§43①). 실제 공시일이 이보다 빠른 해가 있어, 기준일이 4월 말 무렵이면 부동산공시가격알리미에서 실제 공시일을 확인하세요.</p>':'<p class="note">주택가격 자료가 없습니다.</p>'}
+  $('histOut').innerHTML=h;
+  $('histNote').textContent='이 필지의 연도별 공시가격 전체입니다(행정구역 변경 전 연도 포함). [적용]을 누르면 그 값으로 계산합니다.'+(H.chain.length?' 분할 이력: '+H.chain.map(c=>c.jb+'에서 '+c.de+' '+c.why).join(' ← '):'')}
+$('histOut').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S.hist)return;
+  if(b.dataset.hl!=null){const r=S.hist.land[+b.dataset.hl];$('lp').value=r.lp;$('lpYear').value=r.y;S.lpBy=r.y;S.lpBase=$('baseDate').value;autoIdx();calc();renderHistory();$('copyMsg').textContent=r.y+'년 공시지가 '+fmt(r.lp)+'원/㎡ 적용'}
+  if(b.dataset.hh!=null){const r=S.hist.house[+b.dataset.hh];$('hPrice').value=r.v;S.hpNote=S.hist.hKind+' '+r.y+' (연혁에서 적용)';calc();$('copyMsg').textContent=r.y+'년 '+S.hist.hKind+' 적용'}});
+['baseDate','acqDate','landShare'].forEach(id=>$(id).addEventListener('change',()=>renderHistory()));
+// 공시가격 연혁만 따로 계산서 창(인쇄·PDF·표 복사)으로 출력
+function histDoc(){const H=S.hist;if(!H)return '';const today=new Date();const td=today.getFullYear()+'. '+(today.getMonth()+1)+'. '+today.getDate()+'.';
+  const unit=(S.dong?S.dong+'동 ':'')+(S.ho?S.ho+'호':'');const ls=num($('landShare').value);const base=$('baseDate').value,acq=$('acqDate').value;
+  const pb=histPick(H.land,base),pa=histPick(H.land,acq),hb=histPick(H.house,base),ha=histPick(H.house,acq);const tg=(r,b,a)=>[r===b?'평가기준일 현재':'',r===a?'취득일 현재':''].filter(Boolean).join(' · ');
+  let h='<h1>공시가격 연혁</h1><p class="rsub">'+esc(S.label||'')+(unit?' '+esc(unit):'')+' · 작성일 '+td+(base?' · 평가기준일 '+esc(base):'')+(acq?' · 취득일 '+esc(acq):'')+'</p>';
+  if(H.land.length)h+='<h4>개별공시지가</h4><table><tr><th>기준연도</th><th>기준일</th><th>공시지가 (원/㎡)</th><th>공시일</th><th>× 면적'+(ls?' '+fmt(ls)+'㎡':'')+' (원)</th><th>지번</th><th>해당</th></tr>'
+    +H.land.map(r=>'<tr><td>'+r.y+'</td><td>'+r.y+'-'+r.mt+'-01</td><td class="r">'+fmt(r.lp)+'</td><td>'+esc(r.de||'-')+'</td><td class="r">'+(ls?fmt(Math.round(r.lp*ls)):'-')+'</td><td>'+esc(r.src)+'</td><td>'+esc(tg(r,pb,pa))+'</td></tr>').join('')+'</table>';
+  else h+='<p class="rnote">개별공시지가 자료 없음</p>';
+  if(H.hKind&&H.house.length)h+='<h4>'+H.hKind+'</h4><table><tr><th>기준연도</th><th>기준일</th><th>주택가격 (원)</th>'+(H.hKind==='공동주택가격'?'<th>전용면적 ㎡</th>':'')+'<th>공시일 (법정 기한)</th><th>해당</th></tr>'
+    +H.house.map(r=>'<tr><td>'+r.y+'</td><td>'+r.y+'-'+r.mt+'-01</td><td class="r">'+fmt(r.v)+'</td>'+(H.hKind==='공동주택가격'?'<td class="r">'+esc(r.ar||'-')+'</td>':'')+'<td>'+r.de+'</td><td>'+esc(tg(r,hb,ha))+'</td></tr>').join('')+'</table>';
+  h+='<p class="rnote" style="margin-top:10px">공시일 이후에 그 연도 값이 적용됩니다(공시일 전이면 직전 값, 소득세법 시행령 §164③).'+(H.chain.length?' 분할 이력: '+esc(H.chain.map(c=>c.jb+'에서 '+c.de+' '+c.why).join(' ← '))+' — "원래 지번" 행은 분할 전 모지번 값(적용 시 확인 필요).':'')+(H.house.length?' 주택가격 공시일은 법정 기한(1/1 기준 4/30, 6/1 기준 9/30 — 부동산공시법 시행령 §38①·§43①)이며 실제 공시일과 다를 수 있습니다.':'')+'</p>'
+   +'<p class="rnote">자료: 국토교통부 브이월드 국가중점(개별공시지가·공동주택가격·개별주택가격·토지이동). 공부상 자료와 다를 경우 공부가 우선합니다.</p>'
+   +'<div class="rfoot"><img src="logo.png" alt="해신세무회계"><div>작성 · 세무사 박철희<br>'+td+'</div></div>';
+  return h}
+$('histPrint').addEventListener('click',()=>{if(!S.hist){$('histNote').textContent='공시가격 연혁을 아직 불러오지 못했습니다. 잠시 후 다시 누르세요.';return}$('repDoc').innerHTML=histDoc();$('repMsg').textContent='';const d=$('repDlg');if(d.showModal)d.showModal();else d.setAttribute('open','')});
 function nedLinks(){
   if(!keyVw()){$('nedLinks').innerHTML='<li class="warn">브이월드 키가 없습니다.</li>';return}
   const y=lpYearFor($('baseDate').value),hy=pubY($('baseDate').value,'04-30');
@@ -621,6 +684,7 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.secVal=null;S.cmp=null;S
   if(S.genNote)add('면적 기준',esc(S.genNote),'','건물 기준시가 계산방법 고시: 면적은 연면적(집합건물은 전용+공용) / 토지는 소득세법 §99①1가');
   if(S.lda)add('대지권 면적 출처','대지권등록부 '+esc((S.lda.dong||'')+' '+(S.lda.ho||''))+' 대지권비율 '+esc(S.lda.rate)+(S.lda.fa?' × 필지면적 '+fmt(S.lda.fa)+'㎡':''),fmt(S.lda.ar)+'㎡','브이월드 국가중점(대지권등록정보, 기준일 '+esc(S.lda.dt||'-')+'). 여러 필지에 대지권이 있으면 이 필지분만 반영 — 등기부로 확인');
   if(S.hpNote&&kind==='house')add('주택 공시가격 출처',esc(S.hpNote),'','브이월드 국가중점(부동산 가격공시)');
+  if(S.lpVia&&lpv!=null)add('⚠ 원래 지번 공시지가','이 필지 공시지가 없음 → 원래 지번 '+esc(S.lpVia)+'의 '+esc($('lpYear').value||'?')+'년 '+fmt(lpv)+'원/㎡ 적용','확인 필요','분할 후 그 필지 공시지가가 고시되기 전에는 분할 전 모지번 공시지가 적용(직전 기준시가 — 소득세법 시행령 §164③, 국세청 재일 46070-1649 등 심판례 취지). 분할로 토지 특성이 크게 달라졌으면 세무서장 평가 대상(소득세법 시행령 §164①2 / 상증법 시행령 §50①2). 그 필지의 7/1 또는 1/1 기준 공시지가가 이미 고시됐으면 부동산공시가격알리미 값으로 바꿔 넣을 것');
   if(S.lc&&S.lc.pblntfPclnd)add('공시지가 출처','토지특성 '+esc(S.lc.stdrYear||'')+'년 / 필지 '+fmt(+S.lc.lndpclAr||0)+'㎡ / '+esc(S.lc.lndcgrCodeNm||'')+' / '+esc(S.lc.prposArea1Nm||''),'','브이월드 국가중점(토지특성정보)');
   if(kind==='notice'){
     std=np&&area?np*area:null;
@@ -772,7 +836,7 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.secVal=null;S.cmp=null;S
     if(NL.yes&&!np&&!$('noNotice').checked&&$('kind').value==='auto')need('nPrice','홈택스 오피스텔·상업용 건물 고시 단가 (㎡당)','hometax');
     if(S.bldDown&&$('kind').value==='auto'&&!np&&!hp)need('area','건축물대장 조회 실패 — 건물이 있으면 건물면적·지수(구조·용도·위치·잔가율)를 직접 넣고 [구분]을 "토지+건물"로 선택, 없으면 "토지" 선택','');
     if(concl==null&&!(NL.yes&&!np&&$('kind').value==='auto')){if(kind==='split'&&ls==null)need(S.coll&&!S.ho?'ho':'landShare',S.coll&&!S.ho?'호수 (집합건물 — 호를 넣어야 전유면적·대지권 조회)':'대지권 면적 (자동 조회 실패 — 등기부·대지권등록부 확인)','');if(kind==='land'&&ls==null)need('landShare','토지 면적 (토지대장)','');
-      if(kind==='house'&&!hp)need('hPrice','주택 공시가격 (부동산공시가격알리미)','');if(lpv==null&&kind!=='notice'&&kind!=='house')need('lp',S.lmv?'개별공시지가 — 이 필지는 공시지가 자료가 없습니다('+S.lmv.de+' '+S.lmv.why+'). 분할·합병·지목변경 토지는 사유가 1/1~6/30이면 그해 7/1, 7/1~12/31이면 다음 해 1/1 기준으로 따로 공시됩니다(부동산공시법 시행령 §16) → 부동산공시가격알리미에서 확인.'+(/합병/.test(S.lmv.why)?' 합병된 필지입니다 — 합병 전 필지별 지번·면적·공시지가는 토지이동 이력·토지대장으로 확인하세요(자동 추적 안 함).':'')+' 공시 전이면 인근 유사토지와 비교해 세무서장이 평가한 가액이 기준시가입니다(소득세법 시행령 §164①2 / 상증법 시행령 §50①2).'+(S.lmv.parent?' 참고: 분할 전 '+S.lmv.parent.jb+'번지 '+S.lmv.parent.y+'년 공시지가 '+fmt(S.lmv.parent.lp)+'원/㎡ (기준시가 아님)':''):'개별공시지가','');
+      if(kind==='house'&&!hp)need('hPrice','주택 공시가격 (부동산공시가격알리미)','');if(lpv==null&&kind!=='notice'&&kind!=='house')need('lp',S.lmv?'개별공시지가 — 이 필지는 공시지가 자료가 없습니다('+S.lmv.de+' '+S.lmv.why+'). 분할·합병·지목변경 토지는 사유가 1/1~6/30이면 그해 7/1, 7/1~12/31이면 다음 해 1/1 기준으로 따로 공시됩니다(부동산공시법 시행령 §16) → 부동산공시가격알리미에서 확인. 아래 [공시가격 연혁] 표에서 원래 지번 값을 확인하고 [적용]할 수 있습니다.'+(/합병/.test(S.lmv.why)?' 합병된 필지입니다 — 합병 전 필지별 지번·면적·공시지가는 토지이동 이력·토지대장으로 확인하세요(자동 추적 안 함).':'')+' 공시 전이면 인근 유사토지와 비교해 세무서장이 평가한 가액이 기준시가입니다(소득세법 시행령 §164①2 / 상증법 시행령 §50①2).'+(S.lmv.parent?' 참고: 분할 전 '+S.lmv.parent.jb+'번지 '+S.lmv.parent.y+'년 공시지가 '+fmt(S.lmv.parent.lp)+'원/㎡ (기준시가 아님)':''):'개별공시지가','');
       if((kind==='split'||pu==='vat')&&f.some(v=>v==null))need('bStr','건물 지수 (구조·용도·위치·잔가율)','');if(pu==='vat'&&ls==null&&!(num($('apLand').value)&&num($('apBld').value)))need('landShare','대지권 면적 (자동 조회 실패 — 등기부·대지권등록부 확인)','');if(pu==='vat'&&!num($('supply').value))need('supply','토지·건물 일괄 공급가액','')}}
   const incomplete=concl==null||(miss.some(m=>m.k==='nPrice')&&!conclLabel.startsWith('시가'))||miss.some(m=>m.k==='area'&&S.bldDown);
   const kindTxt={notice:'국세청 일괄고시',house:'주택 공시가격',land:'토지',split:'토지+건물'}[kind]||'';
@@ -836,6 +900,7 @@ function transJson(){
   }
   {const lpy=num($('lpYear').value),ey=base?lpYearFor(base):null;if(c.lpv!=null&&lpy&&ey&&lpy!==ey)C('양도당시 공시지가 연도: 적용 '+lpy+'년, 양도일 현재 공시 연도 '+ey+'년 — 확인')}
   if(c.lpv==null||!c.ls)C('토지: 공시지가 또는 토지 면적 없음');
+  if(S.lpVia&&c.lpv!=null)C('양도당시 공시지가: 이 필지 공시지가가 없어 원래 지번 '+S.lpVia+'의 공시지가 적용 — 부동산공시가격알리미에서 이 필지 공시지가 고시 여부 확인');
   if(S.coll&&S.ho&&!S.lda)C('대지권 면적 자동 조회 실패 — 입력값 '+fmt(c.ls)+'㎡를 등기부로 확인');
   else if(S.lda)C('대지권은 이 필지분만 반영 — 대지권이 여러 필지에 걸치면 등기부로 확인');
   if(isHouse){
@@ -869,7 +934,7 @@ window.transJson=transJson;
 $('tjBtn').addEventListener('click',async()=>{const o=$('purpose').value==='trans'?transJson():null;if(!o){$('copyMsg').textContent='양도 목적으로 조회한 뒤 사용하세요.';return}
   const s=JSON.stringify(o,null,2);let ok=false;try{await navigator.clipboard.writeText(s);ok=true}catch(e){try{const ta=document.createElement('textarea');ta.value=s;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove()}catch(e2){}}
   $('copyMsg').textContent=ok?'양도세 계산기용 JSON을 복사했습니다 (확인필요 '+o['확인필요'].length+'건).':'복사가 막혔습니다. 브라우저 클립보드 권한을 확인하세요.'});
-async function start(fn){S.vwDown=false;S.bldDown=false;S.cv=null;['evalSec','nedSec','calcSec','rtSec','detailSec','verdict','summary'].forEach(id=>{const e=$(id);if(e)e.classList.add('hidden')});$('status').innerHTML='';$('addrAlert').classList.add('hidden');$('go').disabled=true;prog('조회 중입니다… (10~20초)');try{await fn();prog('조회 완료')}catch(e){log(e.message,'warn');prog('조회 실패: '+e.message,'warn');if(/브이월드 인증키 오류/.test(e.message)){window.openManual&&window.openManual('');const a=$('addrAlert');a.innerHTML='<h3>브이월드 인증키를 확인하세요</h3>'+esc(e.message)+'<br>키 만료라면 <a href="https://www.vworld.kr" target="_blank" rel="noopener">vworld.kr</a> › 마이포털 › 나의 오픈API › 인증키관리에서 연장(만료 전, 개발키 최대 3회)하거나 새로 발급받아 [인증키 설정]에 저장하세요. 그 사이에는 아래 지번 직접 입력으로 건축물대장·실거래가는 조회됩니다.';a.classList.remove('hidden')}else if(/응답 시간 초과|응답 없음/.test(e.message)){window.openManual&&window.openManual('');const a=$('addrAlert');a.innerHTML='<h3>브이월드 서버가 응답하지 않습니다</h3>조회기 고장이 아니라 국토교통부 브이월드(주소 변환·공시지가 제공) 쪽 문제일 가능성이 큽니다(<a href="https://www.vworld.kr" target="_blank" rel="noopener">접속 확인</a>). <b>그래도 진행하려면</b> 아래에 법정동코드·지번을 넣고 [이 값으로 조회]를 누르세요. 건축물대장·실거래가는 공공데이터포털에서 정상 조회되고, 공시지가·대지권·주택가격만 직접 입력하면 됩니다.';a.classList.remove('hidden')}else if(/주소|PNU|필지|변환/.test(e.message)&&window.openManual)window.openManual(e.message)}finally{$('go').disabled=false}}
+async function start(fn){S.vwDown=false;S.bldDown=false;S.cv=null;S.hist=null;S.histTok=(S.histTok||0)+1;['evalSec','histSec','nedSec','calcSec','rtSec','detailSec','verdict','summary'].forEach(id=>{const e=$(id);if(e)e.classList.add('hidden')});$('status').innerHTML='';$('addrAlert').classList.add('hidden');$('go').disabled=true;prog('조회 중입니다… (10~20초)');try{await fn();prog('조회 완료')}catch(e){log(e.message,'warn');prog('조회 실패: '+e.message,'warn');if(/브이월드 인증키 오류/.test(e.message)){window.openManual&&window.openManual('');const a=$('addrAlert');a.innerHTML='<h3>브이월드 인증키를 확인하세요</h3>'+esc(e.message)+'<br>키 만료라면 <a href="https://www.vworld.kr" target="_blank" rel="noopener">vworld.kr</a> › 마이포털 › 나의 오픈API › 인증키관리에서 연장(만료 전, 개발키 최대 3회)하거나 새로 발급받아 [인증키 설정]에 저장하세요. 그 사이에는 아래 지번 직접 입력으로 건축물대장·실거래가는 조회됩니다.';a.classList.remove('hidden')}else if(/응답 시간 초과|응답 없음/.test(e.message)){window.openManual&&window.openManual('');const a=$('addrAlert');a.innerHTML='<h3>브이월드 서버가 응답하지 않습니다</h3>조회기 고장이 아니라 국토교통부 브이월드(주소 변환·공시지가 제공) 쪽 문제일 가능성이 큽니다(<a href="https://www.vworld.kr" target="_blank" rel="noopener">접속 확인</a>). <b>그래도 진행하려면</b> 아래에 법정동코드·지번을 넣고 [이 값으로 조회]를 누르세요. 건축물대장·실거래가는 공공데이터포털에서 정상 조회되고, 공시지가·대지권·주택가격만 직접 입력하면 됩니다.';a.classList.remove('hidden')}else if(/주소|PNU|필지|변환/.test(e.message)&&window.openManual)window.openManual(e.message)}finally{$('go').disabled=false}}
 $('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(!q){log('주소를 입력하세요.','warn');return}
   const hos=$('ho').value.split(/[,，\s]+/).map(x=>x.trim()).filter(Boolean);$('batch').classList.add('hidden');S.batch=null;
   start(async()=>{const{pnu,label}=await resolveSafe(q);
