@@ -109,7 +109,9 @@ dialog#repDlg::backdrop{background:rgba(10,15,25,.6)}
   #repDoc{box-shadow:none;max-width:none;padding:0;margin:0}
   #repDoc h4,#repDoc table{break-inside:avoid}#repDoc h4{break-after:avoid;page-break-after:avoid}
   #repDoc table.long{break-inside:auto}#repDoc table.long tr{break-inside:avoid;page-break-inside:avoid}#repDoc table.long thead{display:table-header-group}#repDoc table.long{font-size:11.5px}#repDoc table.long td,#repDoc table.long th{padding:3px 6px;white-space:nowrap}
-  @page{size:A4;margin:16mm 14mm}
+  /* 여백 0 → 브라우저 머리글·바닥글(날짜·주소·쪽번호)이 찍힐 자리가 없음. 본문 여백은 매 장마다 반복되도록 clone */
+  @page{size:A4;margin:0}
+  #repDoc{padding:16mm 14mm!important;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 }
 .hist{margin:10px 0 0;font-size:14px}.hist summary{cursor:pointer;color:var(--muted,#667)}
 #histList{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:260px;overflow:auto}
