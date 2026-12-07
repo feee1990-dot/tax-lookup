@@ -518,8 +518,9 @@ async function runRt(){
   if(!S.p)return;if(S.aptRow&&!S.cplx)await loadComplex();const type=$('rtType').value,from=$('rtFrom').value.trim(),to=$('rtTo').value.trim();
   const months=monthList(from,to);$('rtOut').innerHTML='<p class="note">조회 중… ('+months.length+'개월)</p>';
   let rows=[],errs=[];
-  for(const ym of months){const lawd=(+ym<202607&&OLD_SGG[S.p.sgg])||S.p.sgg;
-    try{const it=await rtMonth(type,lawd,ym);rows=rows.concat(it.map(o=>Object.assign(o,{_ym:ym})))}catch(e){errs.push(ym+': '+e.message)}}
+  for(const ym of months){const lawd=S.p.sgg,old=+ym<202607?OLD_SGG[S.p.sgg]:null;
+    // 국토부 실거래 API는 행정구역 변경 전 달도 새 코드로 제공(2026-12-07 함평·서해구 확인) → 새 코드 먼저, 없을 때만 옛 코드
+    try{let it=await rtMonth(type,lawd,ym);if(!it.length&&old)it=await rtMonth(type,old,ym);rows=rows.concat(it.map(o=>Object.assign(o,{_ym:ym})))}catch(e){errs.push(ym+': '+e.message)}}
   const umd=S.umd;const inDong=rows.filter(o=>{if(!umd)return true;const u=(o.umdNm||o['법정동']||'').trim();const s=[u,o.ri||'',o.riNm||''].join(' ');
     if(u===umd||s.includes(umd))return true;return /[읍면]$/.test(u)&&S.label.includes(u)&&!rows.some(x=>(x.ri||x.riNm||'').includes(umd))});
   const bun=String(+S.p.bun),jiN=String(+S.p.ji);const jb=bun+(jiN!=='0'?'-'+jiN:'');
