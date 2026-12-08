@@ -187,7 +187,10 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
         <div><label for="nDate">고시일자</label><input id="nDate" placeholder="예: 2026.01.01"></div>
         <div><label for="hPrice">주택 공시가격 (원)</label><input id="hPrice" inputmode="numeric" placeholder="주택일 때"></div>
       </div>
-      <p class="note" id="hometaxHelp">오피스텔·상업용 건물 고시 단가는 홈택스에서만 조회됩니다 → <a href="https://hometax.go.kr/websquare/websquare.html?w2xPath=/ui/pp/index_pp.xml&tmIdx=47&tm2lIdx=4712090000&tm3lIdx=4712090300" target="_blank" rel="noopener">홈택스 오피스텔 및 상업용 건물 기준시가 조회 열기</a> (법정동주소 검색 → 번지 입력 → 건물명 클릭 → 동·층·호 선택 → 검색 → 해당 연도 "단위면적당 기준시가"를 위 칸에 입력)</p>
+      <div class="note" id="hometaxHelp" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:8px">
+        <a class="btn" style="padding:6px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none" href="https://hometax.go.kr/websquare/websquare.html?w2xPath=/ui/pp/index_pp.xml&tmIdx=47&tm2lIdx=4712090000&tm3lIdx=4712090300" target="_blank" rel="noopener">홈택스 고시 단가 조회 ↗</a>
+        <span>주소 검색 → 번지 → 건물명 → 동·층·호 → 검색 → <b>단위면적당 기준시가</b>를 위 칸에 입력</span>
+      </div>
     </fieldset>
     <fieldset><legend>면적·토지</legend>
       <div class="grid g-4">
@@ -312,7 +315,7 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
     <div class="grid g-keys" style="margin-top:10px">
       <div><label for="kData">공공데이터포털 일반 인증키</label><input id="kData" type="password" autocomplete="off" placeholder="붙여넣기"></div>
       <div><label for="kVw">브이월드 인증키</label><input id="kVw" type="password" autocomplete="off" placeholder="붙여넣기"></div>
-      <div><label for="kJuso">도로명주소 검색API 승인키 (선택 — 브이월드 장애 대비)</label><input id="kJuso" type="password" autocomplete="off" placeholder="business.juso.go.kr 발급키"></div>
+      <div><label for="kJuso">행안부 도로명주소 API 키 (선택 · 브이월드 장애 때 주소 찾기용)</label><input id="kJuso" type="password" autocomplete="off" placeholder="없으면 비워두세요"></div>
       <button id="saveKeys" type="button">저장</button>
     </div>
     <p class="note">저장한 키는 다시 표시되지 않습니다. 빈 칸으로 저장하면 기존 키를 유지합니다.</p>
@@ -342,7 +345,7 @@ const digits=s=>String(s??'').replace(/[^0-9]/g,'');
 const fmtDay=s=>/^\d{8}$/.test(s||'')?s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6):(s||'-');
 const S={};
 
-function showKeyState(){const miss=[!keyData()&&'공공데이터포털',!keyVw()&&'브이월드'].filter(Boolean);const ka=$('keyAlert');if(miss.length){ka.classList.remove('hidden');ka.innerHTML='<h3>인증키가 없습니다: '+miss.join(', ')+'</h3>이 브라우저에 키를 한 번 저장해야 조회됩니다.<button type="button" id="keyGo">키 저장하러 가기</button>';$('keyGo').onclick=()=>{$('keyBox').open=true;$('keyBox').scrollIntoView({behavior:'smooth'});$('kData').focus()}}else{ka.classList.add('hidden')}$('keyState').textContent='인증키 설정 — 공공데이터포털: '+(keyData()?'저장됨':'없음')+' / 브이월드: '+(keyVw()?'저장됨':'없음')+' / 도로명주소: '+(keyJuso()?'저장됨':'없음(선택)');if(!keyData())$('keyBox').open=true}
+function showKeyState(){const miss=[!keyData()&&'공공데이터포털',!keyVw()&&'브이월드'].filter(Boolean);const ka=$('keyAlert');if(miss.length){ka.classList.remove('hidden');ka.innerHTML='<h3>인증키가 없습니다: '+miss.join(', ')+'</h3>이 브라우저에 키를 한 번 저장해야 조회됩니다.<button type="button" id="keyGo">키 저장하러 가기</button>';$('keyGo').onclick=()=>{$('keyBox').open=true;$('keyBox').scrollIntoView({behavior:'smooth'});$('kData').focus()}}else{ka.classList.add('hidden')}$('keyState').textContent='인증키 설정 — 공공데이터포털: '+(keyData()?'저장됨':'없음')+' / 브이월드: '+(keyVw()?'저장됨':'없음')+(keyJuso()?' / 도로명주소: 저장됨':'');if(!keyData())$('keyBox').open=true}
 $('saveKeys').addEventListener('click',()=>{const a=$('kData').value.trim(),b=$('kVw').value.trim(),c=$('kJuso').value.trim();if(a)store.set('tl_kData',a);if(b)store.set('tl_kVw',b);if(c)store.set('tl_kJuso',c);$('kData').value='';$('kVw').value='';$('kJuso').value='';showKeyState();log('인증키를 이 브라우저에 저장했습니다.','ok')});
 showKeyState();
 $('baseDate').value=new Date().toISOString().slice(0,10);
@@ -442,14 +445,14 @@ function rangeFor(purpose,base){const d=new Date(base);const now=ymOf(new Date()
   if(purpose==='gift'){a=addMonths(d,-6);b=addMonths(d,3)}else if(purpose==='inh'){a=addMonths(d,-6);b=addMonths(d,6)}else{a=addMonths(d,-12);b=addMonths(d,0)}
   let to=ymOf(b);if(+to>+now)to=now;return [ymOf(a),to]}
 
-const L={platPlc:'대지위치',bldNm:'건물명',dongNm:'동',hoNm:'호',flrNoNm:'구분',flrGbCdNm:'지상/지하',flrNo:'층',exposPubuseGbCdNm:'전유/공용',mainPurpsCdNm:'주용도',etcPurps:'기타용도',strctCdNm:'구조',etcStrct:'기타구조',grndFlrCnt:'지상층수',ugrndFlrCnt:'지하층수',platArea:'대지면적㎡',archArea:'건축면적㎡',totArea:'연면적㎡',bcRat:'건폐율%',vlRat:'용적률%',useAprDay:'사용승인일',pmsDay:'허가일',hhldCnt:'세대수',hoCnt:'호수',regstrKindCdNm:'대장종류',area:'면적㎡'};
+const L={platPlc:'대지위치',bldNm:'건물명',dongNm:'동',hoNm:'호',flrNoNm:'구분',flrGbCdNm:'지상/지하',flrNo:'층',exposPubuseGbCdNm:'전유/공용',mainPurpsCdNm:'주용도',etcPurps:'기타용도',strctCdNm:'구조',etcStrct:'기타구조',grndFlrCnt:'지상층수',ugrndFlrCnt:'지하층수',platArea:'대지면적㎡',archArea:'건축면적㎡',totArea:'연면적㎡',bcRat:'건폐율%',vlRat:'용적률%',useAprDay:'사용승인일',pmsDay:'허가일',hhldCnt:'세대수',hoCnt:'호수',regstrKindCdNm:'대장종류',area:'면적㎡',umdNm:'법정동',ri:'리',jibun:'지번',jimok:'지목',landUse:'용도지역',aptNm:'단지명',offiNm:'단지명',mhouseNm:'건물명',aptDong:'동',buildingType:'건물유형',buildingUse:'건물용도',floor:'층',excluUseAr:'전용면적㎡',buildingAr:'건물면적㎡',plottageAr:'대지면적㎡',dealArea:'거래면적㎡',buildYear:'건축년도',cdealType:'해제여부',dealingGbn:'거래유형',addr:'소재지',gosi_year:'공시연도',gosi_month:'공시월',jiga:'공시지가(원/㎡)',stdrYear:'기준연도',mnnmSlno:'지번',lndcgrCodeNm:'지목',lndpclAr:'토지면적㎡',prposArea1Nm:'용도지역',pblntfPclnd:'공시지가(원/㎡)',lastUpdtDt:'자료기준일'};
 function table(rows,cols,id,hiFn){
   if(!rows.length)return '<p class="note" id="'+id+'">결과 없음</p>';
   cols=cols.filter(c=>rows.some(r=>r[c]!==undefined&&r[c]!==''));
   return '<div class="scroll"><table id="'+id+'"><thead><tr>'+cols.map(c=>'<th>'+esc(L[c]||c)+'</th>').join('')+'</tr></thead><tbody>'+
-    rows.map(r=>'<tr'+(hiFn&&hiFn(r)?' class="hi"':'')+'>'+cols.map(c=>{const v=r[c];const n=/^-?[\d,]+(\.\d+)?$/.test(String(v??''));return '<td'+(n?' class="n"':'')+'>'+esc(v)+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>';
+    rows.map(r=>'<tr'+(hiFn&&hiFn(r)?' class="hi"':'')+'>'+cols.map(c=>{const v=r[c];const n=/^-?[\d,]+(\.\d+)?$/.test(String(v??''));const fv=n&&/^\d{4,}$/.test(String(v))&&!/Year|year|Day|Dt|stdr|gosi|Cd|jibun|mnnm/.test(c)?(+v).toLocaleString('ko-KR'):v;return '<td'+(n?' class="n"':'')+'>'+esc(fv)+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>';
 }
-const raw=(t,o)=>'<details><summary>'+esc(t)+' 원자료</summary><pre>'+esc(JSON.stringify(o,null,1))+'</pre></details>';
+const raw=(t,o)=>'<details class="note"><summary>'+esc(t)+'</summary><pre>'+esc(JSON.stringify(o,null,1))+'</pre></details>';
 
 async function run(pnu,label){
   const p={sgg:pnu.slice(0,5),bjd:pnu.slice(5,10),plat:pnu[10]==='2'?'1':'0',bun:pnu.slice(11,15),ji:pnu.slice(15,19)};
@@ -506,7 +509,7 @@ async function run(pnu,label){
   $('detailOut').innerHTML='<h2 style="font-size:17px">표제부</h2>'+table(r.title,['bldNm','dongNm','mainPurpsCdNm','etcPurps','strctCdNm','grndFlrCnt','ugrndFlrCnt','platArea','archArea','totArea','useAprDay','pmsDay','hhldCnt','hoCnt','regstrKindCdNm'],'tbl-title')
     +'<h2 style="font-size:17px">총괄표제부</h2>'+table(r.recap,['bldNm','mainPurpsCdNm','platArea','totArea','bcRat','vlRat','useAprDay','hhldCnt','hoCnt'],'tbl-recap')
     +'<h2 style="font-size:17px">전유·공용면적'+(ho?' ('+esc(ho)+'호)':' (전체)')+'</h2>'+table(ex.slice(0,300),['dongNm','hoNm','flrGbCdNm','flrNo','flrNoNm','exposPubuseGbCdNm','mainPurpsCdNm','etcPurps','strctCdNm','area'],'tbl-expos')
-    +'<h2 style="font-size:17px">개별공시지가 (브이월드 연속지적도)</h2>'+table(r.land,['addr','jibun','gosi_year','gosi_month','jiga'],'tbl-land')
+    +'<h2 style="font-size:17px">토지 (토지특성정보 — 평가에 사용)</h2>'+table((r.landChar||[]).slice().sort((a,b)=>String(b.stdrYear).localeCompare(String(a.stdrYear))),['stdrYear','mnnmSlno','lndcgrCodeNm','lndpclAr','prposArea1Nm','pblntfPclnd','lastUpdtDt'],'tbl-land')
     +'<p class="note">연속지적도 공시지가는 갱신이 늦을 수 있습니다. 평가기준일 현재 고시된 값은 부동산공시가격알리미에서 확인해 위 "적용 개별공시지가"에 넣으세요.</p>'
     +raw('표제부',r.title)+raw('전유공용(필터 후)',ex)+(S.aptRow?raw('공동주택가격',[S.aptRow]):'');
   const u=S.use+' '+S.etcUse;
@@ -536,7 +539,7 @@ async function runRt(){
   S.rt=inDong;
   const cols=['같은지번','유사후보','공시가±5%','거래일','umdNm','ri','jibun','jimok','landUse','aptNm','offiNm','mhouseNm','buildingType','buildingUse','floor','excluUseAr','buildingAr','plottageAr','dealArea','금액(원)','㎡당(원)','buildYear','cdealType','dealingGbn'];
   $('rtNote').textContent=RT[type][1]+' / '+months[0]+'~'+months[months.length-1]+' / '+(umd||'전체')+' 기준 '+inDong.length+'건 (같은 시군구 전체 '+rows.length+'건). 노란 줄은 같은 지번(일부 가림 지번은 자리수 기준 추정)입니다.'+(errs.length?' 오류: '+errs.slice(0,3).join(' / '):'');
-  calc();$('rtOut').innerHTML=table(inDong,cols,'tbl-rt',o=>o['같은지번']||o['유사후보'])+raw('실거래 원자료(필터 전 앞 3건)',rows.slice(0,3));
+  calc();$('rtOut').innerHTML=table(inDong,cols,'tbl-rt',o=>o['같은지번']||o['유사후보'])+raw('개발 확인용 — 실거래 API 응답 예시(3건)',rows.slice(0,3));
   calc();
 }
 
