@@ -183,13 +183,14 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
     <fieldset><legend>기준시가 구분</legend>
       <div class="grid g-4">
         <div><label for="kind">구분</label><select id="kind"><option value="auto">자동 판단</option><option value="notice">상업용·오피스텔 국세청 일괄고시</option><option value="split">토지 + 건물 별도</option><option value="house">주택 공시가격</option><option value="land">토지만 (건물 없음)</option></select></div>
-        <div><label for="nPrice">국세청 고시 단가 (원/㎡)</label><input id="nPrice" inputmode="numeric" placeholder="홈택스 조회값"><label style="display:flex;gap:6px;align-items:center;font-weight:400;margin-top:6px"><input type="checkbox" id="noNotice" style="width:18px;height:18px;min-height:0;margin:0">홈택스에 고시가 없음 (토지+건물로 계산)</label></div>
+        <div><label for="nPrice">국세청 고시 단가 (원/㎡)</label><input id="nPrice" inputmode="numeric" placeholder="홈택스 조회값"></div>
         <div><label for="nDate">고시일자</label><input id="nDate" placeholder="예: 2026.01.01"></div>
         <div><label for="hPrice">주택 공시가격 (원)</label><input id="hPrice" inputmode="numeric" placeholder="주택일 때"></div>
       </div>
       <div class="note" id="hometaxHelp" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:8px">
         <a class="btn" style="padding:6px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none" href="https://hometax.go.kr/websquare/websquare.html?w2xPath=/ui/pp/index_pp.xml&tmIdx=47&tm2lIdx=4712090000&tm3lIdx=4712090300" target="_blank" rel="noopener">홈택스 고시 단가 조회 ↗</a>
-        <span>주소 검색 → 번지 → 건물명 → 동·층·호 → 검색 → <b>단위면적당 기준시가</b>를 위 칸에 입력</span>
+        <label style="display:inline-flex;gap:6px;align-items:center;font-weight:400;margin:0;white-space:nowrap"><input type="checkbox" id="noNotice" style="width:18px;height:18px;min-height:0;margin:0">홈택스에 고시 없음 → 토지+건물로 계산</label>
+        <span style="flex-basis:100%">조회 순서: 주소 검색 → 번지 → 건물명 → 동·층·호 → 검색 → <b>단위면적당 기준시가</b>를 "국세청 고시 단가" 칸에 입력</span>
       </div>
     </fieldset>
     <fieldset><legend>면적·토지</legend>
