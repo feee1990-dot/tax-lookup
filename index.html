@@ -404,8 +404,13 @@ const lpYearFor=base=>S.lpBase===base&&S.lpBy?S.lpBy:pubY(base,'05-31');
 // 행정구역 변경 전 연도 자료는 구 코드 PNU로만 들어 있음 → 신 PNU로 없으면 구 PNU로 다시 조회
 // 서해구는 법정동 코드 뒷자리도 바뀜(2026-12-09 브이월드 개별공시지가 조회로 동 이름 대조 확인). 신 10자리 → 구 10자리
 const BJD_MAP={'2827510100':'2826010300','2827510200':'2826010400','2827510300':'2826010500','2827510400':'2826010600','2827510500':'2826010700','2827510600':'2826010800','2827510700':'2826010900','2827510800':'2826011000','2827510900':'2826011100','2827511000':'2826011200','2827511100':'2826012200',
-  // 검단구(28290): 백석·마전·원당·대곡·금곡·오류·왕길·불로는 이름 대조 확인, 시천(10200)·당하(10400→구 11400)는 순서상 추정(미확인)
+  // 검단구(28290): 10개 동 모두 이름 대조 확인
   '2829010100':'2826010100','2829010200':'2826010200','2829010300':'2826011300','2829010400':'2826011400','2829010500':'2826011500','2829010600':'2826011700','2829010700':'2826011800','2829010800':'2826011900','2829010900':'2826012000','2829011000':'2826012100'};
+// 제물포구(28125): 101~107 ← 구 동구 28140 101~107, 108~151 ← 구 중구 28110 101~144 / 영종구(28155): 101~108 ← 구 중구 145~152
+// 2026-12-09 브이월드 법정동 검색(신 코드·이름)과 2025년 개별공시지가(구 코드·이름) 대조: 동구 101·107, 중구 101·144·145~152 이름 일치 확인, 나머지는 같은 순서 대응
+for(let i=1;i<=51;i++)BJD_MAP['28125'+(100+i)+'00']=i<=7?'28140'+(100+i)+'00':'28110'+(93+i)+'00';
+for(let i=1;i<=8;i++)BJD_MAP['28155'+(100+i)+'00']='28110'+(144+i)+'00';
+// 검단구 시천동(102)·당하동(104)도 브이월드 법정동 검색으로 이름 확인(2026-12-09)
 function oldPnu(p){p=String(p||'');const m=BJD_MAP[p.slice(0,10)];if(m)return m+p.slice(10);const o=OLD_SGG[p.slice(0,5)];return o?o+p.slice(5):null}
 async function nedAlt(op,pnu,extra){let f=await ned(op,'&pnu='+pnu+(extra||''));if(!f.length){const o=oldPnu(pnu);if(o)f=await ned(op,'&pnu='+o+(extra||''))}return f}
 async function nedYears(op,pnu,extra,year){for(const y of [year,year-1]){const f=await nedAlt(op,pnu,'&stdrYear='+y+(extra||''));if(f.length)return f}return []}
@@ -431,7 +436,7 @@ async function bldApi(op,p,extra){
 const RT={nrg:['RTMSDataSvcNrgTrade','상업업무용'],apt:['RTMSDataSvcAptTradeDev','아파트(상세)'],offi:['RTMSDataSvcOffiTrade','오피스텔'],rh:['RTMSDataSvcRHTrade','연립다세대'],sh:['RTMSDataSvcSHTrade','단독/다가구'],land:['RTMSDataSvcLandTrade','토지']};
 // 2026-07-01 행정구역 변경 — 신 시군구코드 → 구 코드 (법정동 뒷 5자리는 그대로)
 // 인천 서구 → 서해구 / 전라남도·광주광역시 → 전남광주통합특별시(특별법 부칙 제1조, 2026.7.1. 시행). 2026-12-07 브이월드 구코드 2025년 공시지가 조회로 27개 모두 대응 확인
-const OLD_SGG={'28275':'28260','28290':'28260',
+const OLD_SGG={'28275':'28260','28290':'28260','28125':'28110','28155':'28110',
   '12210':'29110','12240':'29140','12270':'29155','12300':'29170','12330':'29200',
   '12110':'46110','12130':'46130','12150':'46150','12170':'46170','12190':'46230','12710':'46710','12720':'46720','12730':'46730','12740':'46770','12750':'46780','12760':'46790','12770':'46800','12780':'46810','12790':'46820','12800':'46830','12810':'46840','12820':'46860','12830':'46870','12840':'46880','12850':'46890','12860':'46900','12870':'46910'};
 async function rtMonth(type,lawd,ym){
@@ -530,7 +535,7 @@ async function runRt(){
   if(!S.p)return;if(S.aptRow&&!S.cplx)await loadComplex();const type=$('rtType').value,from=$('rtFrom').value.trim(),to=$('rtTo').value.trim();
   const months=monthList(from,to);$('rtOut').innerHTML='<p class="note">조회 중… ('+months.length+'개월)</p>';
   let rows=[],errs=[];
-  for(const ym of months){const lawd=S.p.sgg,old=+ym<202607?OLD_SGG[S.p.sgg]:null;
+  for(const ym of months){const lawd=S.p.sgg,old=+ym<202607?((oldPnu(S.pnu)||'').slice(0,5)||OLD_SGG[S.p.sgg]||null):null;
     // 국토부 실거래 API는 행정구역 변경 전 달도 새 코드로 제공(2026-12-07 함평·서해구 확인) → 새 코드 먼저, 없을 때만 옛 코드
     try{let it=await rtMonth(type,lawd,ym);if(!it.length&&old)it=await rtMonth(type,old,ym);rows=rows.concat(it.map(o=>Object.assign(o,{_ym:ym})))}catch(e){errs.push(ym+': '+e.message)}}
   const umd=S.umd;const inDong=rows.filter(o=>{if(!umd)return true;const u=(o.umdNm||o['법정동']||'').trim();const s=[u,o.ri||'',o.riNm||''].join(' ');
