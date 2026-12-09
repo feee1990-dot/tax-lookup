@@ -570,7 +570,8 @@ async function loadHistory(){const tok=S.histTok=(S.histTok||0)+1;const pnu=S.pn
   else if(!S.ho&&/단독|다가구|다중주택/.test((S.use||'')+' '+(S.etcUse||''))){hKind='개별주택가격';hs=await nedBoth('getIndvdHousingPriceAttr',pnu)}
   const hSeen=new Set();const house=[];for(const r of hs){const k=key(r);if(hSeen.has(k))continue;hSeen.add(k);const v=num(r.pblntfPc||r.housePc);if(v!=null){const mt=String(+r.stdrMt||1).padStart(2,'0');house.push({y:+r.stdrYear,mt,v,ar:r.prvuseAr||'',de:+r.stdrYear+(mt==='01'?'-04-30':'-09-30')})}}
   house.sort((a,b)=>b.y-a.y||b.mt.localeCompare(a.mt));
-  if(tok!==S.histTok)return;S.hist={land,house,hKind,chain};renderHistory()}
+  let admChg=null;try{const mv=await nedAlt('getLandMoveAttr',pnu,'');const a=mv.filter(m=>/행정구역|관할구역/.test(m.ladMvmnPrvonshCodeNm||'')).map(m=>String(m.ladMvmnDe||'').slice(0,10)).sort().pop();if(a){const y=+a.slice(0,4);const older=land.some(r=>r.y<y)||house.some(r=>r.y<y);if(!older)admChg=a}}catch(e){}
+  if(tok!==S.histTok)return;S.hist={land,house,hKind,chain,admChg};renderHistory()}
 function renderHistory(){const H=S.hist;if(!H)return;const ls=num($('landShare').value);const base=$('baseDate').value,acq=$('acqDate').value;
   const pb=histPick(H.land,base),pa=histPick(H.land,acq),hb=histPick(H.house,base),ha=histPick(H.house,acq);
   let h='';
@@ -581,6 +582,7 @@ function renderHistory(){const H=S.hist;if(!H)return;const ls=num($('landShare')
   else h+='<p class="note">개별공시지가 자료가 없습니다(브이월드 국가중점). 부동산공시가격알리미에서 확인하세요.</p>';
   if(H.hKind){h+='<h3 style="font-size:15px;margin:12px 0 4px">'+H.hKind+' ('+H.house.length+'건)</h3>';
     h+=H.house.length?'<table id="tbl-hist-house"><tr><th>기준연도</th><th>기준일</th><th>주택가격 (원)</th>'+(H.hKind==='공동주택가격'?'<th>전용면적 ㎡</th>':'')+'<th>공시일 (법정 기한)</th><th>해당</th><th></th></tr>'+H.house.map((r,i)=>{const tag=[r===hb?'평가기준일 현재':'',r===ha?'취득일 현재':''].filter(Boolean).join(' · ');return '<tr'+(tag?' class="hi"':'')+'><td>'+r.y+'</td><td>'+r.y+'-'+r.mt+'-01</td><td class="r">'+fmt(r.v)+'</td>'+(H.hKind==='공동주택가격'?'<td class="r">'+esc(r.ar||'-')+'</td>':'')+'<td>'+r.de+'</td><td>'+esc(tag)+'</td><td><button type="button" class="sm ghost" data-hh="'+i+'">적용</button></td></tr>'}).join('')+'</table><p class="note">주택가격 자료에는 실제 공시일이 없어 법정 공시기한을 넣었습니다: 1월 1일 기준분은 4월 30일, 6월 1일 기준분(그해 1/1~5/31 신축·분할 등)은 9월 30일(부동산공시법 시행령 §38①·§43①). 실제 공시일이 이보다 빠른 해가 있어, 기준일이 4월 말 무렵이면 부동산공시가격알리미에서 실제 공시일을 확인하세요. <b>가장 오래된 연도 이전은 원래 없습니다</b>: 주택가격 공시는 단독·다세대·중소형 연립이 2005년, 아파트·대형 연립은 2006년부터이고, 그 전 아파트·대형 연립은 국세청 공동주택 기준시가(고시)였습니다. 최초 공시 전에 취득한 주택의 취득 당시 기준시가는 소득세법 시행령 §164⑦로 계산합니다.</p>':'<p class="note">주택가격 자료가 없습니다.</p>'}
+  if(H.admChg)h='<div class="alert caution"><h3>과거 연도 자료가 연결되지 않았습니다</h3>이 필지는 '+esc(H.admChg)+'에 행정구역이 바뀌었는데, 그 이전 연도 공시가격을 옛 코드로 찾지 못했습니다. 코드 대응표가 아직 없는 지역입니다 — Claude에게 주소를 알려주면 옛 코드를 찾아 연결합니다. 그 전까지는 부동산공시가격알리미에서 과거 연도를 확인하세요.</div>'+h;
   $('histOut').innerHTML=h;
   $('histNote').textContent='이 필지의 연도별 공시가격 전체입니다(행정구역 변경 전 연도 포함). [적용]을 누르면 그 값으로 계산합니다.'+(H.chain.length?' 분할 이력: '+H.chain.map(c=>c.jb+'에서 '+c.de+' '+c.why).join(' ← '):'')}
 $('histOut').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S.hist)return;
