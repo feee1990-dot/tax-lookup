@@ -562,7 +562,7 @@ async function loadHistory(){const tok=S.histTok=(S.histTok||0)+1;const pnu=S.pn
   for(const c of chain){for(const r of await nedBoth('getIndvdLandPriceAttr',c.pnu)){const k=key(r);if(seen.has(k)||num(r.pblntfPclnd)==null)continue;seen.add(k);land.push(norm(r,'원래 지번 '+c.jb+' ('+c.de+' '+c.why+' 전)'))}}
   land.sort((a,b)=>b.y-a.y||b.mt.localeCompare(a.mt));
   let hs=[],hKind='';
-  if(S.ho&&(S.aptRow||/아파트|공동주택|다세대|연립/.test((S.use||'')+' '+(S.etcUse||'')))){hKind='공동주택가격';for(const v of unitVariants(S.dong,S.ho)){const r=await nedBoth('getApartHousingPriceAttr',pnu,v);const m=r.filter(a=>digits(a.hoNm)===digits(S.ho));if(m.length){hs=m;break}}}
+  if(S.ho&&(S.aptRow||/아파트|공동주택|다세대|연립/.test((S.use||'')+' '+(S.etcUse||'')))){hKind='공동주택가격';for(const v of unitVariants(S.dong,S.ho)){let r=[];try{r=await nedBoth('getApartHousingPriceAttr',pnu,v)}catch(e){}hs=hs.concat(r.filter(a=>digits(a.hoNm)===digits(S.ho)&&(!S.dong||!digits(a.dongNm)||digits(a.dongNm)===digits(S.dong))))}}
   else if(!S.ho&&/단독|다가구|다중주택/.test((S.use||'')+' '+(S.etcUse||''))){hKind='개별주택가격';hs=await nedBoth('getIndvdHousingPriceAttr',pnu)}
   const hSeen=new Set();const house=[];for(const r of hs){const k=key(r);if(hSeen.has(k))continue;hSeen.add(k);const v=num(r.pblntfPc||r.housePc);if(v!=null){const mt=String(+r.stdrMt||1).padStart(2,'0');house.push({y:+r.stdrYear,mt,v,ar:r.prvuseAr||'',de:+r.stdrYear+(mt==='01'?'-04-30':'-09-30')})}}
   house.sort((a,b)=>b.y-a.y||b.mt.localeCompare(a.mt));
