@@ -402,7 +402,9 @@ async function traceParent(pnu,d){let cur=pnu;const via=[];
 const DISCLAIMER='이 자료는 공개된 공시가격·고시·실거래 자료를 바탕으로 세무 판단을 돕기 위해 산출한 참고자료이며, 확정된 평가액이나 신고·과세 금액이 아닙니다. 공부(公簿)·현장 확인과 관할 세무서·법원의 판단에 따라 달라질 수 있으며, 이 자료만으로 신고하거나 거래를 결정하지 마십시오.';
 const lpYearFor=base=>S.lpBase===base&&S.lpBy?S.lpBy:pubY(base,'05-31');
 // 행정구역 변경 전 연도 자료는 구 코드 PNU로만 들어 있음 → 신 PNU로 없으면 구 PNU로 다시 조회
-function oldPnu(p){const o=OLD_SGG[String(p||'').slice(0,5)];return o?o+String(p).slice(5):null}
+// 서해구는 법정동 코드 뒷자리도 바뀜(2026-12-09 브이월드 개별공시지가 조회로 동 이름 대조 확인). 신 10자리 → 구 10자리
+const BJD_MAP={'2827510100':'2826010300','2827510200':'2826010400','2827510300':'2826010500','2827510400':'2826010600','2827510500':'2826010700','2827510600':'2826010800','2827510700':'2826010900','2827510800':'2826011000','2827510900':'2826011100','2827511000':'2826011200','2827511100':'2826012200'};
+function oldPnu(p){p=String(p||'');const m=BJD_MAP[p.slice(0,10)];if(m)return m+p.slice(10);const o=OLD_SGG[p.slice(0,5)];return o?o+p.slice(5):null}
 async function nedAlt(op,pnu,extra){let f=await ned(op,'&pnu='+pnu+(extra||''));if(!f.length){const o=oldPnu(pnu);if(o)f=await ned(op,'&pnu='+o+(extra||''))}return f}
 async function nedYears(op,pnu,extra,year){for(const y of [year,year-1]){const f=await nedAlt(op,pnu,'&stdrYear='+y+(extra||''));if(f.length)return f}return []}
 async function landPrice(pnu){
@@ -427,7 +429,7 @@ async function bldApi(op,p,extra){
 const RT={nrg:['RTMSDataSvcNrgTrade','상업업무용'],apt:['RTMSDataSvcAptTradeDev','아파트(상세)'],offi:['RTMSDataSvcOffiTrade','오피스텔'],rh:['RTMSDataSvcRHTrade','연립다세대'],sh:['RTMSDataSvcSHTrade','단독/다가구'],land:['RTMSDataSvcLandTrade','토지']};
 // 2026-07-01 행정구역 변경 — 신 시군구코드 → 구 코드 (법정동 뒷 5자리는 그대로)
 // 인천 서구 → 서해구 / 전라남도·광주광역시 → 전남광주통합특별시(특별법 부칙 제1조, 2026.7.1. 시행). 2026-12-07 브이월드 구코드 2025년 공시지가 조회로 27개 모두 대응 확인
-const OLD_SGG={'28275':'28260',
+const OLD_SGG={'28275':'28260','28290':'28260',
   '12210':'29110','12240':'29140','12270':'29155','12300':'29170','12330':'29200',
   '12110':'46110','12130':'46130','12150':'46150','12170':'46170','12190':'46230','12710':'46710','12720':'46720','12730':'46730','12740':'46770','12750':'46780','12760':'46790','12770':'46800','12780':'46810','12790':'46820','12800':'46830','12810':'46840','12820':'46860','12830':'46870','12840':'46880','12850':'46890','12860':'46900','12870':'46910'};
 async function rtMonth(type,lawd,ym){
