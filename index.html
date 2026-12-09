@@ -484,7 +484,7 @@ async function run(pnu,label){
   const lcs=(r.landChar||[]).slice().sort((a,b)=>String(b.lastUpdtDt||'').localeCompare(String(a.lastUpdtDt||'')));const lc=lcs[0]||{};S.lc=lc;
   if(lc.pblntfPclnd){$('lp').value=lc.pblntfPclnd;$('lpYear').value=lc.stdrYear||''}else{$('lp').value=lp.jiga||'';$('lpYear').value=lp.gosi_year||''}
   if(lc.lndcgrCodeNm)S.jimok=lc.lndcgrCodeNm;
-  if((!r.title.length||!S.coll)&&lc.lndpclAr)$('landShare').value=lc.lndpclAr;
+  if(((!r.title.length&&!(r.expos||[]).length)||(r.title.length&&!S.coll))&&lc.lndpclAr)$('landShare').value=lc.lndpclAr;
   // 토지특성(공시지가)이 없는 필지: 토지이동 이력으로 사유(분할·합병·지목변경 등)·면적·지목을 확인하고, 분할이면 분할 전 지번의 공시지가를 참고로 조회
   S.lmv=null;S.lpVia=null;if(keyVw()&&!lc.pblntfPclnd){try{const mv=await nedAlt('getLandMoveAttr',pnu,'');if(mv.length){
     const ms=mv.slice().sort((a,b)=>String(b.ladMvmnDe||'').localeCompare(String(a.ladMvmnDe||'')));const last=ms[0];const chg=ms.find(x=>!/행정구역/.test(x.ladMvmnPrvonshCodeNm||''))||last;
@@ -502,7 +502,7 @@ async function run(pnu,label){
   if((r.apt||[]).length){const m=r.apt.filter(a=>dg(a.hoNm)===dg(ho)&&(!dong||!dg(a.dongNm)||dg(a.dongNm)===dg(dong)));const a0=m[0];S.aptRow=a0||null;if(a0){hp=a0.pblntfPc||a0.housePc||'';hpNote='공동주택가격 '+(a0.stdrYear||'')+' '+(a0.dongNm||'')+' '+(a0.hoNm||'')}}
   if(!hp&&(r.house||[]).length){const h0=r.house[0];hp=h0.housePc||h0.pblntfPc||'';hpNote='개별주택가격 '+(h0.stdrYear||'')}
   $('hPrice').value=hp;S.hpNote=hpNote;
-  S.lda=null;if(ho&&r.title.length&&keyVw()){try{const all=await nedAll('ldaregList','&pnu='+pnu,10);
+  S.lda=null;if(ho&&(r.title.length||(r.expos||[]).length)&&keyVw()){try{const all=await nedAll('ldaregList','&pnu='+pnu,10);
     const m=all.filter(x=>dg(x.buldHoNm)===dg(ho)&&(!dong||!dg(x.buldDongNm)||dg(x.buldDongNm)===dg(dong))&&!/폐쇄/.test(x.clsSeCodeNm||''));
     if(m.length){const x=m[0];const q=String(x.ldaQotaRate||'').split('/').map(v=>parseFloat(v));const fa=num(lc.lndpclAr);
       if(q.length===2&&q[0]>0&&q[1]>0){const ar=fa?Math.round(fa*q[0]/q[1]*1e4)/1e4:q[0];$('landShare').value=ar;
