@@ -329,7 +329,7 @@ a.btn{display:inline-flex;align-items:center;background:var(--acc);color:#fff;te
 <dialog id="allDlg"><div class="dlgHead"><h3>실거래 전체 목록 — 유사매매사례 직접 검토</h3>
 <div class="dlgBar"><label><input type="checkbox" id="fSame">같은 지번만</label><label><input type="checkbox" id="fPer">평가기간 내만</label><label><input type="checkbox" id="fArea">전용면적 ±5%만</label><label><input type="checkbox" id="fCancel" checked>해제거래 숨김</label>
 <label>정렬 <select id="fSort"><option value="date">거래일 (최근순)</option><option value="near">기준일에 가까운 순</option><option value="area">면적 차이 작은 순</option><option value="price">금액 높은 순</option></select></label></div>
-<div class="dlgBar" style="margin-top:8px"><span id="allCnt"></span><button type="button" class="sm" id="usePick">선택 거래로 시가 채택</button><button type="button" class="sm ghost" id="resetPick">자동 추천으로 되돌리기</button><button type="button" class="sm ghost" id="closeDlg">닫기</button></div>
+<div class="dlgBar" style="margin-top:8px"><span id="allCnt"></span><button type="button" class="sm" id="usePick">선택 거래로 시가 채택</button><button type="button" class="sm ghost" id="resetPick">자동 추천으로 되돌리기</button><button type="button" class="sm ghost" id="allPrint">이 목록 출력 (인쇄·PDF·복사)</button><button type="button" class="sm ghost" id="closeDlg">닫기</button></div>
 <p class="note" style="margin:6px 0 0">★ = 자동 추천(채택) · ◎ = 요건 충족 후보. 여러 건을 체크하면 평균으로 채택합니다(시행령 §49② 같은 날 복수 거래 평균). 직접 선택한 경우 결과에 "직접 선택"으로 표시됩니다.</p></div>
 <div class="dlgBody"><table id="allTbl"></table></div></dialog>
 <dialog id="repDlg"><div class="repBar"><button type="button" class="sm" id="repPrint">인쇄 · PDF 저장</button><button type="button" class="sm ghost" id="repCopy">표 복사 (엑셀·한글·메일에 붙여넣기)</button><button type="button" class="sm ghost" id="repClose">닫기</button><span id="repMsg"></span></div><div class="repWrap"><div id="repDoc"></div></div></dialog>
@@ -1001,12 +1001,13 @@ function renderAll(){const rows=S.rt||[];const pu=$('purpose').value,base=$('bas
   const type=$('rtType').value;const subj=type==='land'?num(S.lc&&S.lc.lndpclAr):(type==='apt'&&S.aptRow&&num(S.aptRow.prvuseAr))||S.sOwn||null;const subj2=type==='nrg'&&S.sOwn?S.sOwn+(S.sPub||0):null;
   const near=(a,b)=>a&&b&&Math.abs(a-b)<=b*0.05;const auto=new Set(S.autoPick?S.autoPick.rows:[]);
   let list=rows.map(o=>({o,per:o._date>=from&&o._date<=to,ar:near(o._area,subj)||near(o._area,subj2),ad:subj&&o._area?Math.abs(o._area-subj)/subj:null}));
-  if($('fSame').checked)list=list.filter(x=>x.o._same);if($('fPer').checked)list=list.filter(x=>x.per);if($('fArea').checked)list=list.filter(x=>x.ar);if($('fCancel').checked)list=list.filter(x=>!x.o._cancel);
+  if($('fSame').checked)list=list.filter(x=>x.o._same);if($('fPer').checked)list=list.filter(x=>x.per);if($('fArea').checked)list=list.filter(x=>x.ar);if($('fCancel').checked)list=list.filter(x=>!x.o._cancel);S.allView={list:null,from,to,subj,auto};
   const b=d.getTime(),srt=$('fSort').value;list.sort((x,y)=>srt==='near'?Math.abs(x.o._date-b)-Math.abs(y.o._date-b):srt==='area'?(x.ad??9)-(y.ad??9):srt==='price'?(y.o._price||0)-(x.o._price||0):y.o._date-x.o._date);
   const T=(c,t)=>'<span class="tag '+c+'">'+t+'</span>';
   const head='<tr><th>선택</th><th>추천</th><th>거래일</th><th>단지·건물</th><th>지번</th><th>동</th><th>층</th><th>면적㎡</th><th>면적차</th><th>금액(원)</th><th>㎡당(원)</th><th>요건</th><th>공시가±5%</th><th>거래유형</th><th>건축년도</th></tr>';
   const body=list.map((x,i)=>{const o=x.o;const rec=auto.has(o);const sel=S.dlgSel.has(o);
     return '<tr class="'+(rec?'rec ':'')+(sel?'sel ':'')+(o._cancel?'off':'')+'"><td><input type="checkbox" data-i="'+rows.indexOf(o)+'"'+(sel?' checked':'')+'></td><td>'+(rec?'★':o['유사후보']||'')+'</td><td>'+esc(o['거래일'])+'</td><td>'+esc(o.aptNm||o.offiNm||o.mhouseNm||o.buildingUse||o.jimok||'')+'</td><td>'+esc(o.jibun||'')+'</td><td>'+esc(o.aptDong||'')+'</td><td>'+esc(String(o.floor??'').trim())+'</td><td class="n">'+(o._area!=null?fmt(o._area):'')+'</td><td class="n">'+(x.ad!=null?(x.ad*100).toFixed(1)+'%':'')+'</td><td class="n">'+esc(o['금액(원)']||'')+'</td><td class="n">'+esc(o['㎡당(원)']||'')+'</td><td>'+(o._same?T('ok','같은지번'):T('','다른지번'))+(x.per?T('ok','기간내'):T('no','기간외'))+(x.ar?T('ok','면적±5%'):T('no','면적'))+(o._cancel?T('no','해제'):'')+'</td><td>'+esc(o['공시가±5%']||'')+'</td><td>'+esc(o.dealingGbn||'')+'</td><td>'+esc(o.buildYear||'')+'</td></tr>'}).join('');
+  S.allView.list=list;
   $('allTbl').innerHTML='<thead>'+head+'</thead><tbody>'+(body||'<tr><td colspan="15">조건에 맞는 거래가 없습니다.</td></tr>')+'</tbody>';
   $('allCnt').textContent='표시 '+list.length+'건 / 전체 '+rows.length+'건 · 선택 '+S.dlgSel.size+'건 · 평가기간 '+ymd(from)+' ~ '+ymd(to)+(subj?' · 기준 면적 '+fmt(subj)+'㎡':'');
   $('allTbl').querySelectorAll('input[type=checkbox]').forEach(cb=>cb.addEventListener('change',()=>{const o=rows[+cb.dataset.i];if(cb.checked)S.dlgSel.add(o);else S.dlgSel.delete(o);cb.closest('tr').classList.toggle('sel',cb.checked);$('allCnt').textContent=$('allCnt').textContent.replace(/선택 \d+건/,'선택 '+S.dlgSel.size+'건')}))}
@@ -1115,6 +1116,22 @@ async function resolveSafe(q){
   if(/응답 시간 초과|응답 없음|script|네트워크/.test(e.message)){const h=getHist().find(x=>x.q===q&&x.pnu);if(h){log('브이월드 응답 없음 — 최근 조회 기록의 지번(PNU '+h.pnu+')으로 진행합니다.','warn');S.vwDown=true;return {pnu:h.pnu,label:h.label||q}}
     const err=new Error('브이월드 응답 없음');err.vw=true;throw err}
   throw e}}
+
+function rtDoc(){const V=S.allView;if(!V||!V.list)return '';const W=x=>x==null||x===''?'-':Math.round(x).toLocaleString('ko-KR');const today=new Date();const td=today.getFullYear()+'. '+(today.getMonth()+1)+'. '+today.getDate()+'.';
+  const unit=(S.dong?S.dong+'동 ':'')+(S.ho?S.ho+'호':'');const pu=$('purpose').value;const PN={gift:'증여세',inh:'상속세',trans:'양도세',vat:'부가세'};
+  const pick=(S.userPick&&S.userPick.length)?{rows:S.userPick,user:true}:(S.autoPick||null);const pr=pick?pick.rows:[];const avg=pr.length?pr.reduce((a,c)=>a+c._price,0)/pr.length:null;
+  const flt=[$('fSame').checked?'같은 지번만':'',$('fPer').checked?'평가기간 내만':'',$('fArea').checked?'전용면적 ±5%만':'',$('fCancel').checked?'해제거래 제외':''].filter(Boolean).join(', ')||'필터 없음(전체)';
+  let h='<h1>시가 검토 — 매매사례 목록</h1><p class="rsub">'+esc(S.label||'')+(unit?' '+esc(unit):'')+' · 작성일 '+td+'</p>';
+  h+='<table><tr><th style="width:18%">평가 목적</th><td>'+esc(PN[pu]||'')+'</td><th style="width:18%">평가기준일</th><td>'+esc($('baseDate').value)+'</td></tr><tr><th>평가기간</th><td>'+ymd(V.from)+' ~ '+ymd(V.to)+'</td><th>기준 면적</th><td class="r">'+(V.subj?fmt(V.subj)+' ㎡':'-')+'</td></tr><tr><th>목록 범위</th><td colspan="3">'+esc(flt)+' · '+V.list.length+'건 (같은 동 전체 '+(S.rt||[]).length+'건 중)</td></tr></table>';
+  if(pr.length)h+='<h4>채택 거래'+(pick.user?' (직접 선택)':' (자동 추천)')+'</h4><table><tr><th>거래일</th><th>단지·건물</th><th>층</th><th>면적㎡</th><th>금액(원)</th></tr>'+pr.map(o=>'<tr><td class="c">'+esc(o['거래일'])+'</td><td>'+esc(o.aptNm||o.offiNm||o.mhouseNm||o.buildingUse||o.jimok||'')+'</td><td class="c">'+esc(String(o.floor??'').trim())+'</td><td class="r">'+fmt(o._area)+'</td><td class="r">'+W(o._price)+'</td></tr>').join('')+(pr.length>1?'<tr class="tot"><td colspan="4" class="c">평균</td><td class="r">'+W(avg)+'</td></tr>':'')+'</table>';
+  else h+='<p class="rnote">채택한 거래 없음</p>';
+  h+='<h4>매매사례 목록</h4><table class="long"><thead><tr><th>추천</th><th>거래일</th><th>단지·건물</th><th>지번</th><th>층</th><th>면적㎡</th><th>면적차</th><th>금액(원)</th><th>㎡당(원)</th><th>요건</th><th>공시가±5%</th><th>거래유형</th></tr></thead><tbody>'
+   +V.list.map(x=>{const o=x.o;const sel=pr.includes(o);return '<tr'+(sel?' class="tot"':'')+'><td class="c">'+(sel?'✔':V.auto.has(o)?'★':o['유사후보']?'◎':'')+'</td><td class="c">'+esc(o['거래일'])+'</td><td>'+esc(o.aptNm||o.offiNm||o.mhouseNm||o.buildingUse||o.jimok||'')+(o.aptDong?' '+esc(o.aptDong):'')+'</td><td class="c">'+esc(o.jibun||'')+'</td><td class="c">'+esc(String(o.floor??'').trim())+'</td><td class="r">'+(o._area!=null?fmt(o._area):'')+'</td><td class="r">'+(x.ad!=null?(x.ad*100).toFixed(1)+'%':'')+'</td><td class="r">'+esc(o['금액(원)']||'')+'</td><td class="r">'+esc(o['㎡당(원)']||'')+'</td><td>'+[o._same?'같은지번':'다른지번',x.per?'기간내':'기간외',x.ar?'면적±5%':'면적 초과',o._cancel?'해제':''].filter(Boolean).join(' · ')+'</td><td>'+esc(o['공시가±5%']||'')+'</td><td>'+esc(o.dealingGbn||'')+'</td></tr>'}).join('')+'</tbody></table>'
+   +'<p class="rnote">✔ 채택 · ★ 자동 추천 · ◎ 요건 충족 후보. 평가기간: 증여 평가기준일 전 6개월~후 3개월, 상속 전후 6개월(상증법 시행령 §49①). 유사재산 요건: 시행규칙 §15③(공동주택은 같은 단지·주거전용면적 ±5%·공동주택가격 ±5%). 평가기준일 이후 거래는 신고일 전 것만 인정(시행령 §49④). 실거래가 공개자료에는 호수가 없어 공시가 ±5%는 같은 층·면적 호들의 범위로 판정했습니다.</p>'
+   +'<p class="rnote">자료: 국토교통부 실거래가 공개시스템(공공데이터포털 API). 참고용이며 최종 판단은 세무사 검토가 필요합니다.</p>'
+   +'<div class="rfoot"><img src="logo.png" alt="해신세무회계"><div>작성 · 세무사 박철희<br>'+td+'</div></div>';
+  return h}
+$('allPrint').addEventListener('click',()=>{if(!S.allView||!S.allView.list){return}const html=rtDoc();$('allDlg').close();$('repDoc').innerHTML=html;$('repMsg').textContent='';const d=$('repDlg');if(d.showModal)d.showModal();else d.setAttribute('open','')});
 purposeUi();
 }
 </script>
