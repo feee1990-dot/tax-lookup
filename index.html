@@ -1132,7 +1132,7 @@ function rtDoc(){const V=S.allView;if(!V||!V.list)return '';const W=x=>x==null||
    +'<p class="rnote">자료: 국토교통부 실거래가 공개시스템(공공데이터포털 API). 참고용이며 최종 판단은 세무사 검토가 필요합니다.</p>'
    +'<div class="rfoot"><img src="logo.png" alt="해신세무회계"><div>작성 · 세무사 박철희<br>'+td+'</div></div>';
   return h}
-$('rtPrint').addEventListener('click',()=>{if(!(S.rt||[]).length){$('rtNote').textContent='출력할 실거래가 없습니다. 먼저 조회하세요.';return}['fSame','fPer','fArea'].forEach(id=>$(id).checked=false);$('fCancel').checked=true;S.dlgSel=S.dlgSel||new Set();renderAll();$('repDoc').innerHTML=rtDoc();$('repMsg').textContent='';const d=$('repDlg');if(d.showModal)d.showModal();else d.setAttribute('open','')});
+$('rtPrint').addEventListener('click',()=>{if(!(S.rt||[]).length){$('rtNote').textContent='출력할 실거래가 없습니다. 먼저 조회하세요.';return}['fSame','fPer','fArea','fCancel'].forEach(id=>$(id).checked=false);S.dlgSel=S.dlgSel||new Set();renderAll();$('fCancel').checked=true;$('repDoc').innerHTML=rtDoc();$('repMsg').textContent='';const d=$('repDlg');if(d.showModal)d.showModal();else d.setAttribute('open','')});
 $('rtPick').addEventListener('click',()=>{if(!(S.rt||[]).length){$('rtNote').textContent='먼저 조회하세요.';return}openAll()});
 $('allPrint').addEventListener('click',()=>{if(!S.allView||!S.allView.list){return}const html=rtDoc();$('allDlg').close();$('repDoc').innerHTML=html;$('repMsg').textContent='';const d=$('repDlg');if(d.showModal)d.showModal();else d.setAttribute('open','')});
 purposeUi();
