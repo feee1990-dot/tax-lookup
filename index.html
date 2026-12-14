@@ -970,7 +970,7 @@ $('discTop').textContent=DISCLAIMER;
 $('tjBtn').addEventListener('click',async()=>{const o=$('purpose').value==='trans'?transJson():null;if(!o){$('copyMsg').textContent='양도 목적으로 조회한 뒤 사용하세요.';return}
   const s=JSON.stringify(o,null,2);let ok=false;try{await navigator.clipboard.writeText(s);ok=true}catch(e){try{const ta=document.createElement('textarea');ta.value=s;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove()}catch(e2){}}
   $('copyMsg').textContent=ok?'양도세 계산기용 JSON을 복사했습니다 (확인필요 '+o['확인필요'].length+'건).':'복사가 막혔습니다. 브라우저 클립보드 권한을 확인하세요.'});
-// ── 상증세 계산기용 JSON (조회기 연동 규격 sj-1, 2026-12-14) ──
+// ── 상증세 계산기용 JSON (조회기 연동 규격 sj-1, 2026-12-14, 조회일·평가기간·심의가능거래 추가) ──
 // 상속·증여는 같은 평가규정(상증법 §60~§66)을 쓰므로 하나의 형식으로 넘긴다. 목적에 따라 평가기간만 다르다(시행령 §49①).
 // 평가액은 조회기 결론(시가 → 보충적 평가액 → §66 비교 → 지분)을 그대로 넘긴다.
 function sjJson(){
@@ -988,9 +988,18 @@ function sjJson(){
   (S.match||[]).filter(m=>m.type&&m.type!=='일치').forEach(m=>C('지수 매칭 ['+m.type+'] '+m.item+': '+m.src+' → '+m.to+(m.note?' — '+m.note:'')));
   if(c.kind==='split'&&+(c.base||'').slice(0,4)!==IDX_YEAR)C('건물 지수표 연도('+IDX_VER+')와 평가기준일 연도가 다름 — 재계산 필요');
   const LT=leaseTot();
+  // 평가기간·심의 가능 기간 (시행령 §49① 본문·단서). 심의 가능 기간 = 기준일 전 2년 ~ 법정결정기한(신고기한 + 증여 6개월 / 상속 9개월)
+  const td=new Date(),tday=ymd(td);let per=null,ext=null,extTr=[],rtRange=null;
+  if(c.base){const bd=new Date(c.base+'T00:00:00');const pe=new Date(bd);pe.setMonth(pe.getMonth()+(c.pu==='gift'?3:6));const ps=new Date(bd);ps.setMonth(ps.getMonth()-6);per={'시작':ymd(ps),'종료':ymd(pe)};
+    const ef=new Date(bd);ef.setFullYear(ef.getFullYear()-2);const me=new Date(bd.getFullYear(),bd.getMonth()+1,0);const et=new Date(me.getFullYear(),me.getMonth()+(c.pu==='inh'?15:9)+1,0);ext={'시작':ymd(ef),'종료':ymd(et)};
+    const type=$('rtType').value;const subj=type==='land'?num(S.lc&&S.lc.lndpclAr):(type==='apt'&&S.aptRow&&num(S.aptRow.prvuseAr))||S.sOwn||null;
+    extTr=(S.rt||[]).filter(o=>o._same&&!o._cancel&&o._date&&o._price>0&&(o._date<ps||o._date>pe)&&o._date>=ef&&o._date<=et&&(!subj||!o._area||Math.abs(o._area-subj)<=subj*0.05))
+      .sort((a,b)=>b._date-a._date).slice(0,10).map(o=>({'거래일':o['거래일'],'금액':R(o._price),'면적':o._area??null,'층':String(o.floor??'').trim()||null,'구분':o._date<ps?'평가기간 전':'평가기간 후'}));
+    const f=$('rtFrom').value,t=$('rtTo').value;if(f&&t){rtRange=f.slice(0,4)+'-'+f.slice(4,6)+' ~ '+t.slice(0,4)+'-'+t.slice(4,6);const ey=ef.getFullYear()*100+ef.getMonth()+1;if(+f>ey)C('실거래 조회 범위('+rtRange+')가 심의 가능 기간 시작('+ymd(ef)+')보다 짧음 — [심의 가능 기간까지 거래 불러오기]로 다시 확인')}}
+  if(per&&tday<per['종료'])C('평가기간 종료일('+per['종료']+') 전에 조회함 — 종료일까지 새 매매사례가 생기면 시가가 바뀔 수 있으니 신고 전 다시 조회');
   const addr=(S.label||'')+(S.dong?' '+S.dong+(/동$/.test(S.dong)?'':'동'):'')+(S.ho?' '+S.ho+(/호$/.test(S.ho)?'':'호'):'');
-  return {'규격':'sj-1','목적':c.pu==='gift'?'증여':'상속','평가기간':c.pu==='gift'?'평가기준일 전 6개월~후 3개월':'평가기준일 전후 6개월','소재지':addr.trim(),'평가기준일':c.base||'',
-    '평가액':c.incomplete?null:R(c.concl),'참고_평가액':R(c.concl),'평가방법':T(c.conclLabel),
+  return {'규격':'sj-1','목적':c.pu==='gift'?'증여':'상속','평가기간_설명':c.pu==='gift'?'평가기준일 전 6개월~후 3개월':'평가기준일 전후 6개월','소재지':addr.trim(),'평가기준일':c.base||'',
+    '조회일':tday,'평가기간':per,'심의가능기간':ext,'실거래조회범위':rtRange,'심의가능거래':extTr,'평가액':c.incomplete?null:R(c.concl),'참고_평가액':R(c.concl),'평가방법':T(c.conclLabel),
     '평가근거':[T(c.conclNote),S.pickTxt||'',S.supTxt||''].filter(Boolean).join(' / '),
     '평가후보':S.cmp?S.cmp.L.map(x=>({'항목':x.n,'금액':R(x.v),'적용':!!x.fin})):[],
     '기준시가':R(c.std),'지분':S.share?S.share.txt:null,
