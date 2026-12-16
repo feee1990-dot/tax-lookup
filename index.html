@@ -421,6 +421,14 @@ for(let i=1;i<=8;i++)BJD_MAP['28155'+(100+i)+'00']='28110'+(144+i)+'00';
 function oldPnu(p){p=String(p||'');const m=BJD_MAP[p.slice(0,10)];if(m)return m+p.slice(10);const o=OLD_SGG[p.slice(0,5)];return o?o+p.slice(5):null}
 async function nedAlt(op,pnu,extra){let f=await ned(op,'&pnu='+pnu+(extra||''));if(!f.length){const o=oldPnu(pnu);if(o)f=await ned(op,'&pnu='+o+(extra||''))}return f}
 async function nedYears(op,pnu,extra,year){for(const y of [year,year-1]){const f=await nedAlt(op,pnu,'&stdrYear='+y+(extra||''));if(f.length)return f}return []}
+function pnuJb(q){return (q[10]==='2'?'산':'')+(+q.slice(11,15))+(+q.slice(15,19)?'-'+(+q.slice(15,19)):'')+'번지'}
+// 대지권이 여러 필지(S.parcels)에 걸쳐 있고 토지 면적 칸이 그 합계 그대로일 때만 필지별로 계산(사용자가 면적을 고치면 한 필지 방식)
+function multiP(ls){const P=S.parcels;if(!P||P.length<2||ls==null)return null;const t=Math.round(P.reduce((a,x)=>a+x.ar,0)*1e4)/1e4;return Math.abs(t-ls)<0.001?P:null}
+function pLp(x,lpMain,acq){return acq?(x.main?lpMain:(acq.plp||{})[x.pnu]):(x.main?lpMain:x.lp)}
+function landVal(lpMain,ls,acq){const P=multiP(ls);if(!P)return lpMain&&ls?lpMain*ls:null;let v=0;for(const x of P){const l=pLp(x,lpMain,acq);if(!l)return null;v+=l*x.ar}return v}
+function landTxt(lpMain,ls,acq){const P=multiP(ls);if(!P)return null;return P.map(x=>x.jb+' '+(pLp(x,lpMain,acq)!=null?fmt(pLp(x,lpMain,acq)):'?')+'원/㎡ × '+fmt(x.ar)+'㎡').join(' + ')}
+// 위치지수용 공시지가: 여러 필지면 대지권 면적 가중평균(자의적 해석 — 고시 제9조 표에 여러 필지 규정 없음)
+function locLp(lpMain,ls,acq){const P=multiP(ls);if(!P)return lpMain;const v=landVal(lpMain,ls,acq);return v==null?lpMain:Math.floor(v/ls)}
 async function landPrice(pnu){
   const d=await jsonp('https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&format=json&errorformat=json&geometry=false&size=10&attrFilter=pnu:=:'+pnu+vwBase());
   const r=d&&d.response;if(!r)throw new Error('브이월드 응답 형식 이상');
@@ -517,12 +525,21 @@ async function run(pnu,label){
   if((r.apt||[]).length){const m=r.apt.filter(a=>dg(a.hoNm)===dg(ho)&&(!dong||!dg(a.dongNm)||dg(a.dongNm)===dg(dong)));const a0=m[0];S.aptRow=a0||null;if(a0){hp=a0.pblntfPc||a0.housePc||'';hpNote='공동주택가격 '+(a0.stdrYear||'')+' '+(a0.dongNm||'')+' '+(a0.hoNm||'')}}
   if(!hp&&(r.house||[]).length){const h0=r.house[0];hp=h0.housePc||h0.pblntfPc||'';hpNote='개별주택가격 '+(h0.stdrYear||'')}
   $('hPrice').value=hp;S.hpNote=hpNote;
-  S.lda=null;if(ho&&(r.title.length||(r.expos||[]).length)&&keyVw()){try{const all=await nedAll('ldaregList','&pnu='+pnu,10);
-    const m=all.filter(x=>dg(x.buldHoNm)===dg(ho)&&(!dong||!dg(x.buldDongNm)||dg(x.buldDongNm)===dg(dong))&&!/폐쇄/.test(x.clsSeCodeNm||''));
-    if(m.length){const x=m[0];const q=String(x.ldaQotaRate||'').split('/').map(v=>parseFloat(v));const fa=num(lc.lndpclAr);
-      if(q.length===2&&q[0]>0&&q[1]>0){const ar=fa?Math.round(fa*q[0]/q[1]*1e4)/1e4:q[0];$('landShare').value=ar;
-        S.lda={rate:x.ldaQotaRate,ar,fa,dt:x.lastUpdtDt,dong:x.buldDongNm,ho:x.buldHoNm,n:m.length};log('대지권등록부: '+x.ldaQotaRate+' → '+ar+'㎡','ok')}}
-    else log('대지권등록부: 해당 호 없음 ('+all.length+'건 조회)'+(all.length?'':' 응답: '+(S.nedLast||'')),'warn')}catch(e){log('대지권등록부: '+e.message,'warn')}}
+  S.lda=null;S.parcels=null;if(ho&&(r.title.length||(r.expos||[]).length)&&keyVw()){
+    // 대지권은 여러 필지에 걸칠 수 있다: 건축물대장 부속지번(getBrAtchJibunInfo)의 필지마다 대지권등록부에서 이 호를 찾아 필지별로 계산
+    const pick=all=>all.filter(x=>dg(x.buldHoNm)===dg(ho)&&(!dong||!dg(x.buldDongNm)||dg(x.buldDongNm)===dg(dong))&&!/폐쇄/.test(x.clsSeCodeNm||''));
+    let pnus=[pnu];try{const at=await bldApi('getBrAtchJibunInfo',p);at.forEach(a=>{if(!a.atchBun)return;const q=String(a.atchSigunguCd||'')+String(a.atchBjdongCd||'')+(String(a.atchPlatGbCd)==='1'?'2':'1')+String(a.atchBun).padStart(4,'0')+String(a.atchJi||'0').padStart(4,'0');if(/^\d{19}$/.test(q)&&!pnus.includes(q))pnus.push(q)});if(pnus.length>1)log('부속지번: '+(pnus.length-1)+'필지','ok')}catch(e){log('부속지번 조회: '+e.message,'warn')}
+    const P=[];let nAll=0;
+    for(const q of pnus){try{const all=await nedAll('ldaregList','&pnu='+q,10);nAll+=all.length;const m=pick(all);if(!m.length)continue;const x=m[0];
+      const rq=String(x.ldaQotaRate||'').split('/').map(v=>parseFloat(v));if(!(rq.length===2&&rq[0]>0&&rq[1]>0))continue;
+      let fa=null,lpq=null,lpY=null,jm='';if(q===pnu){fa=num(lc.lndpclAr);lpq=num($('lp').value);lpY=$('lpYear').value}else{try{const c=await nedYears('getLandCharacteristics',q,'',lpBy);const c0=c[0]||{};fa=num(c0.lndpclAr);lpq=num(c0.pblntfPclnd);lpY=c0.stdrYear||'';jm=c0.lndcgrCodeNm||''}catch(e){}}
+      const ar=fa?Math.round(fa*rq[0]/rq[1]*1e4)/1e4:rq[0];
+      P.push({pnu:q,main:q===pnu,jb:pnuJb(q),rate:x.ldaQotaRate,fa,ar,lp:lpq,lpY,jm,dt:x.lastUpdtDt,dong:x.buldDongNm,ho:x.buldHoNm})}catch(e){log('대지권등록부('+pnuJb(q)+'): '+e.message,'warn')}}
+    if(P.length){const tot=Math.round(P.reduce((a,x)=>a+x.ar,0)*1e4)/1e4;$('landShare').value=tot;const x=P.find(v=>v.main)||P[0];
+      S.lda={rate:x.rate,ar:x.ar,fa:x.fa,dt:x.dt,dong:x.dong,ho:x.ho,n:P.length};
+      if(P.length>1)S.parcels=P;else if(!x.main){$('lp').value=x.lp||'';$('lpYear').value=x.lpY||'';S.lda.jb=x.jb}
+      log('대지권등록부: '+P.map(v=>v.jb+' '+v.rate+' → '+v.ar+'㎡').join(' + ')+(P.length>1?' = '+tot+'㎡':''),'ok')}
+    else log('대지권등록부: 해당 호 없음 ('+pnus.length+'필지 '+nAll+'건 조회)'+(nAll?'':' 응답: '+(S.nedLast||'')),'warn')}
   const sum=[['건물명',t.bldNm||'-'],['주용도',S.use||'-'],['구조',S.strct||'-'],['사용승인일',fmtDay(t.useAprDay)],['연면적㎡',t.totArea?fmt(+t.totArea):'-'],['호수',t.hoCnt||'-'],
     ['겸용(주택/주택 외)',S.mixed?fmt(S.mixed.hou)+' / '+fmt(S.mixed.non)+'㎡':'-'],
     ['전유면적㎡',ho?fmt(sOwn):'호 미입력'],['공용면적㎡',ho?fmt(sPub):'호 미입력'],['대지면적㎡',t.platArea?fmt(+t.platArea):'-'],['대지권 면적㎡',S.lda?fmt(S.lda.ar)+' ('+S.lda.rate+')':(!S.coll&&r.title.length?'일반건물(필지 전체)':ho?'조회 안 됨':'-')],['지목',S.jimok||'-'],['필지 면적㎡',lc.lndpclAr?fmt(+lc.lndpclAr):'-'],['용도지역',lc.prposArea1Nm||'-'],['개별공시지가 원/㎡',$('lp').value?(+$('lp').value).toLocaleString('ko-KR')+' ('+($('lpYear').value||'?')+')':'-'],['주택 공시가격',hp?(+hp).toLocaleString('ko-KR')+'원':'-']];
@@ -591,7 +608,7 @@ async function loadHistory(){const tok=S.histTok=(S.histTok||0)+1;const pnu=S.pn
 function renderHistory(){const H=S.hist;if(!H)return;const ls=num($('landShare').value);const base=$('baseDate').value,acq=$('acqDate').value;
   const pb=histPick(H.land,base),pa=histPick(H.land,acq),hb=histPick(H.house,base),ha=histPick(H.house,acq);
   let h='';
-  if(H.land.length){h+='<h3 style="font-size:15px;margin:8px 0 4px">개별공시지가 ('+H.land.length+'건)</h3><table id="tbl-hist-land"><tr><th>기준연도</th><th>기준일</th><th>공시지가 (원/㎡)</th><th>공시일</th><th>× 면적'+(ls?' '+fmt(ls)+'㎡':'')+' (원)</th><th>지번</th><th>해당</th><th></th></tr>'
+  if(H.land.length){h+='<h3 style="font-size:15px;margin:8px 0 4px">개별공시지가 ('+H.land.length+'건)</h3><table id="tbl-hist-land"><tr><th>기준연도</th><th>기준일</th><th>공시지가 (원/㎡)</th><th>공시일</th><th>× 면적'+(ls?' '+fmt(ls)+'㎡':'')+' (원)'+(multiP(ls)?'<br><span class="rnote">조회 지번 공시지가만 곱한 참고값 — 대지권 '+S.parcels.length+'필지</span>':'')+'</th><th>지번</th><th>해당</th><th></th></tr>'
     +H.land.map((r,i)=>{const tag=[r===pb?'평가기준일 현재':'',r===pa?'취득일 현재':''].filter(Boolean).join(' · ');
       return '<tr'+(tag?' class="hi"':'')+'><td>'+r.y+'</td><td>'+r.y+'-'+r.mt+'-01</td><td class="r">'+fmt(r.lp)+'</td><td>'+esc(r.de||'-')+'</td><td class="r">'+(ls?fmt(Math.round(r.lp*ls)):'-')+'</td><td>'+esc(r.src)+'</td><td>'+esc(tag)+'</td><td><button type="button" class="sm ghost" data-hl="'+i+'">적용</button></td></tr>'}).join('')+'</table>'
     +'<p class="note">공시일 이후에 그 연도 값이 적용됩니다(공시일 전이면 직전 값, 소득세법 시행령 §164③). "원래 지번" 행은 이 필지가 분할 등으로 생기기 전 연도에 원래 지번의 값을 보여 준 것입니다 — 분할 전 모지번 값 적용은 확인 필요(분할로 토지 특성이 크게 달라졌으면 세무서장 평가, 소득세법 시행령 §164①2 / 상증법 시행령 §50①2).'+(H.land.some(r=>r.mt==='07')?' 기준일 07-01 행은 분할·합병 등으로 따로 공시된 값입니다.':'')+'</p>'}
@@ -611,7 +628,7 @@ function histDoc(which){const H=S.hist;if(!H)return '';const today=new Date();co
   const pb=histPick(H.land,base),pa=histPick(H.land,acq),hb=histPick(H.house,base),ha=histPick(H.house,acq);const tg=(r,b,a)=>[r===b?'평가기준일 현재':'',r===a?'취득일 현재':''].filter(Boolean).join(' · ');
   const wL=which!=='house',wH=which!=='land';const ttl=which==='land'?'개별공시지가 연혁':which==='house'?(H.hKind||'주택가격')+' 연혁':'공시가격 연혁';
   let h='<h1>'+ttl+'</h1><p class="rsub">'+esc(S.label||'')+(unit?' '+esc(unit):'')+' · 작성일 '+td+(base?' · 평가기준일 '+esc(base):'')+(acq?' · 취득일 '+esc(acq):'')+'</p>';
-  if(!wL){}else if(H.land.length)h+='<h4>개별공시지가</h4><table class="long"><thead><tr><th>기준연도</th><th>기준일</th><th>공시지가 (원/㎡)</th><th>공시일</th><th>× 면적'+(ls?' '+fmt(ls)+'㎡':'')+' (원)</th><th>지번</th><th>해당</th></tr></thead><tbody>'
+  if(!wL){}else if(H.land.length)h+='<h4>개별공시지가</h4><table class="long"><thead><tr><th>기준연도</th><th>기준일</th><th>공시지가 (원/㎡)</th><th>공시일</th><th>× 면적'+(ls?' '+fmt(ls)+'㎡':'')+' (원)'+(multiP(ls)?'<br><span class="rnote">조회 지번 공시지가만 곱한 참고값 — 대지권 '+S.parcels.length+'필지</span>':'')+'</th><th>지번</th><th>해당</th></tr></thead><tbody>'
     +H.land.map(r=>'<tr><td class="nw">'+r.y+'</td><td class="nw">'+r.y+'-'+r.mt+'-01</td><td class="r">'+fmt(r.lp)+'</td><td class="nw">'+esc(r.de||'-')+'</td><td class="r">'+(ls?fmt(Math.round(r.lp*ls)):'-')+'</td><td>'+esc(r.src.replace(/\s*\(.*\)$/,''))+'</td><td>'+esc(tg(r,pb,pa))+'</td></tr>').join('')+'</tbody></table>';
   else h+='<p class="rnote">개별공시지가 자료 없음</p>';
   if(wH&&H.hKind&&H.house.length)h+='<h4>'+H.hKind+'</h4><table class="long"><thead><tr><th>기준연도</th><th>기준일</th><th>주택가격 (원)</th>'+(H.hKind==='공동주택가격'?'<th>전용면적 ㎡</th>':'')+'<th>공시일 (법정 기한)</th><th>해당</th></tr></thead><tbody>'
@@ -707,7 +724,7 @@ function autoIdx(){
   const uSel=$('bUseSel');const ua=useAuto((S.use||'')+' '+(S.etcUse||''));
   let uType=ua.type,uNote=ua.note;if(!uSel.dataset.manual)uSel.value=String(ua.no);else{uType='수동';uNote='목록에서 직접 선택'}
   const ur=USE_IDX.find(r=>String(r[0])===uSel.value);S.useNo=ur?ur[0]:null;if(ur){const uv=useIdxY(ur[0],ur[2],by);$('bUse').value=uv/100;notes.push('용도 '+ur[0]+' '+ur[1]+' '+uv+' ['+uType+']');M('용도지수',(S.use||'-')+(S.etcUse&&S.etcUse!==S.use?' / '+S.etcUse:''),ur[0]+'. '+ur[1]+' ('+uv+(BT.y!==2026?', '+BT.y+'년 표':'')+')',uType,uNote)}
-  const lpv=num($('lp').value);if(lpv!=null){const li=locIdxY(lpv,by);$('bLoc').value=li/100;notes.push('위치 공시지가 '+lpv.toLocaleString('ko-KR')+'원 → '+li);M('위치지수','공시지가 '+lpv.toLocaleString('ko-KR')+'원/㎡('+($('lpYear').value||'?')+')','구간 지수 '+li,'일치','')}
+  const lpv0=num($('lp').value),lpv=locLp(lpv0,num($('landShare').value));if(lpv!=null){const li=locIdxY(lpv,by);if(lpv!==lpv0)notes.push('여러 필지 대지권: 위치지수 공시지가는 필지별 대지권 면적 가중평균 '+fmt(lpv)+'원(자의적 해석 — 고시에 규정 없음)');$('bLoc').value=li/100;notes.push('위치 공시지가 '+lpv.toLocaleString('ko-KR')+'원 → '+li);M('위치지수',(lpv!==lpv0?'대지권 필지 가중평균 ':'')+'공시지가 '+lpv.toLocaleString('ko-KR')+'원/㎡('+($('lpYear').value||'?')+')','구간 지수 '+li,lpv!==lpv0?'유사':'일치',lpv!==lpv0?'건물 부속토지가 여러 필지인 경우 고시 제9조에 정함이 없어 필지별 대지권 면적으로 가중평균(자의적 해석)':'')}
   const t=S.title||{};const built=+(String(t.useAprDay||t.pmsDay||'').slice(0,4))||null;const base=+($('baseDate').value||'').slice(0,4)||new Date().getFullYear();
   if(built){const RY=resY(S.strct||'',built,base),g=RY.g,r=RY.r;$('bRes').value=Math.round(r*1e4)/1e4;notes.push('잔가율 '+g+'그룹(연 '+RY.rate+(RY.old?', '+base+'년 고시 그룹·최저 '+RY.fl*100+'%':'')+') '+built+'년 신축·'+base+'년 기준 '+(Math.round(r*1e4)/1e4));M('잔가율','사용승인 '+fmtDay(t.useAprDay||t.pmsDay)+' / '+(S.strct||'-'),g+'그룹 연 '+RY.rate+' → '+(Math.round(r*1e4)/1e4),stType,stType==='일치'?'':'구조 매칭이 유사이므로 그룹도 확인')}
   else notes.push('잔가율: 사용승인일 없음, 직접 입력');
@@ -747,7 +764,7 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.secVal=null;S.cmp=null;S
   const f=['bBase','bStr','bUse','bLoc','bRes'].map(id=>num($(id).value));const adj=num($('bAdj').value)??1;
   const useAdj=pu==='gift'||pu==='inh';
   const bldOk=f.every(v=>v!=null)&&area;const perM=bldOk?Math.floor(f.reduce((a,v)=>a*v,1)*(useAdj?adj:1)/1000)*1000:null;const bld=bldOk?perM*area:null;
-  const land=lpv&&ls?lpv*ls:null;
+  const land=landVal(lpv,ls);const LT=landTxt(lpv,ls);
   let std=null;
   add('대상',esc(S.label)+(S.ho?' '+esc(S.ho)+'호':''),esc(S.use)+' / '+esc(S.strct),'건축물대장(국토교통부 건축HUB)');
   add('평가기준일·목적',esc(base),esc($('purpose').selectedOptions[0].text),'');
@@ -756,7 +773,8 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.secVal=null;S.cmp=null;S
   const lpy=num($('lpYear').value),by=base?lpYearFor(base):null;if(lpv!=null&&lpy&&by&&lpy!==by)add('⚠ 공시지가 연도','적용 공시지가가 '+lpy+'년 값, 평가기준일('+esc(base)+') 현재 공시 연도는 '+by+'년','확인 필요','토지특성 링크(브이월드)로 평가기준일 현재 고시값 확인');
   if(S.mixed){const tot=S.mixed.hou+S.mixed.non;add('겸용주택 (층별개요)','주택 '+fmt(S.mixed.hou)+'㎡ / 주택 외 '+fmt(S.mixed.non)+'㎡ — '+esc(S.mixed.det.join(', ')),'주택 '+(S.mixed.hou/tot*100).toFixed(1)+'%','양도세 1세대1주택: 주택 연면적이 주택 외보다 크면 전부 주택, 작거나 같으면 주택 부분만(부수토지는 연면적 비율로 안분) — 소득세법 시행령 §154③④. 고가주택(실거래 12억 초과) 겸용주택은 별도 규정이 있어 확인 필요. 면적은 층별개요 기준(공용·지하 포함 여부 확인)')}
   if(S.genNote)add('면적 기준',esc(S.genNote),'','건물 기준시가 계산방법 고시: 면적은 연면적(집합건물은 전용+공용) / 토지는 소득세법 §99①1가');
-  if(S.lda)add('대지권 면적 출처','대지권등록부 '+esc((S.lda.dong||'')+' '+(S.lda.ho||''))+' 대지권비율 '+esc(S.lda.rate)+(S.lda.fa?' × 필지면적 '+fmt(S.lda.fa)+'㎡':''),fmt(S.lda.ar)+'㎡','브이월드 국가중점(대지권등록정보, 기준일 '+esc(S.lda.dt||'-')+'). 여러 필지에 대지권이 있으면 이 필지분만 반영 — 등기부로 확인');
+  if(S.parcels){const P=S.parcels,mp=multiP(ls);add('대지권 면적 출처 ('+P.length+'필지)','대지권등록부 '+esc((S.lda.dong||'')+' '+(S.lda.ho||''))+': '+P.map(x=>esc(x.jb)+(x.main?'(조회 지번)':'(부속지번)')+' '+esc(x.rate)+(x.fa?' × '+fmt(x.fa)+'㎡':'')+' = '+fmt(x.ar)+'㎡'+(x.main?'':', 공시지가 '+(x.lp?fmt(x.lp)+'원('+esc(x.lpY||'?')+')':'조회 안 됨'))).join(' / '),fmt(P.reduce((a,x)=>a+x.ar,0))+'㎡','건축물대장 부속지번 + 브이월드 대지권등록정보(필지마다 이 호의 대지권비율). 토지 기준시가는 필지별 공시지가 × 필지별 대지권 면적의 합'+(mp?'':' — 토지 면적 칸을 고쳐 한 필지 방식으로 계산 중'))}
+  else if(S.lda)add('대지권 면적 출처','대지권등록부 '+(S.lda.jb?esc(S.lda.jb)+'(부속지번) ':'')+esc((S.lda.dong||'')+' '+(S.lda.ho||''))+' 대지권비율 '+esc(S.lda.rate)+(S.lda.fa?' × 필지면적 '+fmt(S.lda.fa)+'㎡':''),fmt(S.lda.ar)+'㎡','브이월드 국가중점(대지권등록정보, 기준일 '+esc(S.lda.dt||'-')+'). 건축물대장 부속지번까지 조회해 이 호의 대지권이 있는 필지만 반영'+(S.lda.jb?' — 조회 지번이 아니라 부속지번에 대지권이 있어 그 필지 공시지가 적용':''));
   if(S.hpNote&&kind==='house')add('주택 공시가격 출처',esc(S.hpNote),'','브이월드 국가중점(부동산 가격공시)');
   if(S.lpVia&&lpv!=null)add('⚠ 원래 지번 공시지가','이 필지 공시지가 없음 → 원래 지번 '+esc(S.lpVia)+'의 '+esc($('lpYear').value||'?')+'년 '+fmt(lpv)+'원/㎡ 적용','확인 필요','분할 후 그 필지 공시지가가 고시되기 전에는 분할 전 모지번 공시지가 적용(직전 기준시가 — 소득세법 시행령 §164③, 국세청 재일 46070-1649 등 심판례 취지). 분할로 토지 특성이 크게 달라졌으면 세무서장 평가 대상(소득세법 시행령 §164①2 / 상증법 시행령 §50①2). 그 필지의 7/1 또는 1/1 기준 공시지가가 이미 고시됐으면 부동산공시가격알리미 값으로 바꿔 넣을 것');
   if(S.lc&&S.lc.pblntfPclnd)add('공시지가 출처','토지특성 '+esc(S.lc.stdrYear||'')+'년 / 필지 '+fmt(+S.lc.lndpclAr||0)+'㎡ / '+esc(S.lc.lndcgrCodeNm||'')+' / '+esc(S.lc.prposArea1Nm||''),'','브이월드 국가중점(토지특성정보)');
@@ -768,10 +786,10 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.secVal=null;S.cmp=null;S
     std=hp;add('기준시가 구분','주택 공시가격','','상증법 §61①4 / 소득세법 §99①1라');add('기준시가',fmt(hp)+'원',won(std),'부동산 가격공시에 관한 법률');
   }else if(kind==='land'){
     add('기준시가 구분','토지 (건물 없음)','지목 '+esc(S.jimok||'-'),'상증법 §61①1 / 소득세법 §99①1가');
-    std=land;add('토지 기준시가','공시지가 '+fmt(lpv)+'원/㎡('+esc($('lpYear').value||'?')+') × 면적 '+fmt(ls)+'㎡',won(std),'개별공시지가는 평가기준일 현재 고시된 것(상증법 시행령 §50⑥). 배율지역이면 배율방법(§61②)');
+    std=land;add('토지 기준시가',LT?esc(LT)+' ('+esc($('lpYear').value||'?')+'년)':'공시지가 '+fmt(lpv)+'원/㎡('+esc($('lpYear').value||'?')+') × 면적 '+fmt(ls)+'㎡',won(std),'개별공시지가는 평가기준일 현재 고시된 것(상증법 시행령 §50⑥). 배율지역이면 배율방법(§61②)');
   }else{
     add('기준시가 구분','토지 + 건물 별도','','상증법 §61①1·2 / 소득세법 §99①1가·나');
-    add('토지분','공시지가 '+fmt(lpv)+'원/㎡('+esc($('lpYear').value||'?')+') × '+(S.coll?'대지권 ':'토지 ')+fmt(ls)+'㎡',won(land),'개별공시지가는 평가기준일 현재 고시된 것(상증법 시행령 §50⑥)');
+    add('토지분',LT?'필지별 '+esc(LT)+' ('+esc($('lpYear').value||'?')+'년)':'공시지가 '+fmt(lpv)+'원/㎡('+esc($('lpYear').value||'?')+') × '+(S.coll?'대지권 ':'토지 ')+fmt(ls)+'㎡',won(land),'개별공시지가는 평가기준일 현재 고시된 것(상증법 시행령 §50⑥)');
     add('건물분','㎡당 '+f.map(fmt).join(' × ')+(useAdj?' × 조정률 '+fmt(adj):'')+' = '+(perM!=null?perM.toLocaleString('ko-KR')+'원(1,000원 미만 버림)':'-')+' × 면적 '+fmt(area)+'㎡',won(bld),'국세청 건물 기준시가 계산방법 고시 §5(면적은 연면적, 집합건물은 전용+공용) ~ §11. 조정률은 상속·증여만(§5②)');
     (S.match||[]).forEach(m=>add('└ '+esc(m.item),'대장: '+esc(m.src)+' → 고시: '+esc(m.to),'<b>'+esc(m.type)+'</b>',m.note+(m.type==='유사'?' (가장 유사한 항목 적용)':'')));
     if(+(base||'').slice(0,4)!==IDX_YEAR)add('⚠ 지수표 연도','평가기준일 '+esc(base)+' / 내장 지수표 '+IDX_YEAR+'년','확인 필요','평가기준일이 속한 연도의 고시로 다시 계산해야 함');
@@ -840,11 +858,11 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.secVal=null;S.cmp=null;S
         add('토지·건물 양도가액 결론','토지 '+fmt(Math.round(fL))+' / 건물 '+fmt(Math.round(fB)),esc(how2),'공통 양도비용은 자산 가액 비율로 안분(§100② 후단)');
         S.alloc={T,L,B,alL,alB,cL,cB,diff,fL,fB,how,how2,exc}}}
     if(S.acq){const A=S.acq;const t=S.title||{};const built=+(String(t.useAprDay||t.pmsDay||'').slice(0,4))||null;const YA=A.y<2001?2001:A.y,bb=BBASE[YA]||null;
-      let aLand=A.lp&&ls?A.lp*ls:null,aBld=null,aStd=null,how='',bx=null;
-      if(bb&&f[1]!=null&&f[2]!=null&&area&&built){const AT=yrTbl(YA),bY=(S.idxY&&S.idxY.y)||IDX_YEAR;const sA=S.stNo?strIdxY(S.stNo,null,YA):null,s0=S.stNo?strIdxY(S.stNo,null,bY):null,uA=S.useNo?useIdxY(S.useNo,null,YA):null,u0=S.useNo?useIdxY(S.useNo,null,bY):null;const fs=sA&&s0?Math.round(f[1]*sA/s0*1e4)/1e4:f[1],fu=uA&&u0?Math.round(f[2]*uA/u0*1e4)/1e4:f[2];const li=locIdxY((A.y<2001&&A.lp01)?A.lp01:(A.lp||0),YA)/100;const RA=resY(S.strct||'',built,YA),g=RA.g,rr=RA.r;const pm=Math.floor(bb*fs*fu*li*rr/1000)*1000;let PR=null;if(A.y<2001){PR=preRate(S.strct||'',built,A.y);aBld=PR?Math.floor(pm*area*PR.v):null}else aBld=pm*area;bx={bb,li,g,rr,pm,built,fs,fu,AT,PR,YA};
+      let aLand=landVal(A.lp,ls,A),aBld=null,aStd=null,how='',bx=null;
+      if(bb&&f[1]!=null&&f[2]!=null&&area&&built){const AT=yrTbl(YA),bY=(S.idxY&&S.idxY.y)||IDX_YEAR;const sA=S.stNo?strIdxY(S.stNo,null,YA):null,s0=S.stNo?strIdxY(S.stNo,null,bY):null,uA=S.useNo?useIdxY(S.useNo,null,YA):null,u0=S.useNo?useIdxY(S.useNo,null,bY):null;const fs=sA&&s0?Math.round(f[1]*sA/s0*1e4)/1e4:f[1],fu=uA&&u0?Math.round(f[2]*uA/u0*1e4)/1e4:f[2];const li=locIdxY((A.y<2001&&A.lp01)?A.lp01:(locLp(A.lp,ls,A)||0),YA)/100;const RA=resY(S.strct||'',built,YA),g=RA.g,rr=RA.r;const pm=Math.floor(bb*fs*fu*li*rr/1000)*1000;let PR=null;if(A.y<2001){PR=preRate(S.strct||'',built,A.y);aBld=PR?Math.floor(pm*area*PR.v):null}else aBld=pm*area;bx={bb,li,g,rr,pm,built,fs,fu,AT,PR,YA};
         add('취득 당시 건물',(A.y<2001?'2001.1.1 시행 기준시가 — ':'')+'㎡당 '+fmt(bb)+'('+YA+' 고시) × 구조 '+fs+' × 용도 '+fu+' × 위치 '+li+' × 잔가율 '+(Math.round(rr*1e4)/1e4)+' = '+fmt(pm)+'원 × '+fmt(area)+'㎡'+(A.y<2001?(PR?' × 취득당시 기준율 '+PR.v+'('+PR.g+'그룹, '+(PR.adj||PR.by!==built?PR.by+'년 신축 의제':built+'년 신축')+'·'+(A.y<1985?'1985년 취득 의제':A.y+'년 취득')+')':' × 취득당시 기준율 — 고시 표에 값 없음'):''),won(aBld),(A.y<2001?'2000.12.31 이전 취득: 2001.1.1 시행 기준시가 × 취득당시 기준시가 산정 기준율(국세청 고시 제2000-50호, 소득세법 시행령 §164⑤). 위치지수는 2000년 개별공시지가'+(A.lp01?'('+fmt(A.lp01)+'원)':' — 조회 안 돼 취득연도 값 사용, 확인 필요')+'(해설서 계산사례 기준). ':'')+'건물신축가격기준액은 '+YA+'년 고시. 구조·용도·위치지수: '+(AT.ok?YA+'년 고시 표('+IDX_T[AT.y].no+(IDX_T[AT.y].inc?', 소득세법용':'')+')':YA+'년 표 미확인 — '+AT.y+'년 표 대용, 해당 연도 원문 대조 필요')+(A.y<built?' · 취득일이 사용승인 전(신축 취득 여부 확인)':''))}
       else add('취득 당시 건물','-',bb?'계산 불가':'건물신축가격기준액 미등록',bb?'지수·면적·사용승인일 필요':A.y+'년 기준액은 조회기에 없음 — 해당 연도 고시 확인 후 직접 계산');
-      if(aLand!=null)add('취득 당시 토지','공시지가 '+fmt(A.lp)+'원/㎡('+A.lpY+') × '+fmt(ls)+'㎡',won(aLand),(A.lpVia?'이 필지의 공시지가가 없어 원래 지번 '+A.lpVia+'의 공시지가 적용(분할 전 모지번 공시지가 적용 — 국세청 재일 46070-1649 등 심판례 취지). 분할로 토지 특성이 크게 달라졌으면 세무서장 평가 대상(소득세법 시행령 §164①2) — 확인 필요':'취득일 현재 고시된 공시지가(그 필지의 실제 공시일 기준으로 연도 판단, 자료 없으면 5/31 가정)'));
+      if(aLand!=null)add('취득 당시 토지',landTxt(A.lp,ls,A)?esc(landTxt(A.lp,ls,A))+' ('+A.lpY+'년)':'공시지가 '+fmt(A.lp)+'원/㎡('+A.lpY+') × '+fmt(ls)+'㎡',won(aLand),(A.lpVia?'이 필지의 공시지가가 없어 원래 지번 '+A.lpVia+'의 공시지가 적용(분할 전 모지번 공시지가 적용 — 국세청 재일 46070-1649 등 심판례 취지). 분할로 토지 특성이 크게 달라졌으면 세무서장 평가 대상(소득세법 시행령 §164①2) — 확인 필요':'취득일 현재 고시된 공시지가(그 필지의 실제 공시일 기준으로 연도 판단, 자료 없으면 5/31 가정)'));
       const np2=num($('acqNotice').value);
       if(np2&&area){aStd=np2*area;how='일괄고시 단가 '+fmt(np2)+' × '+fmt(area)+'㎡'}else if(A.hp){aStd=A.hp;how='주택 공시가격 '+A.hpY+'년'}else if(aLand!=null&&aBld!=null){aStd=aLand+aBld;how='토지 + 건물'}else if(aLand!=null&&!(S.title&&S.title.mgmBldrgstPk)){aStd=aLand;how='토지'}
       add('취득 당시 기준시가',esc(how||'산정 불가')+' (취득일 '+esc(A.date)+')',won(aStd),'소득세법 §99① / 주택가격은 4월 말 공시 기준으로 연도 판단');
@@ -881,7 +899,7 @@ function calc(){fmtMoneyAll();S.vat=null;S.alloc=null;S.secVal=null;S.cmp=null;S
     else if(land!=null&&bld!=null){L=land;B=bld;
       if(kind==='notice'||kind==='house'||NL0.yes){how='토지 기준시가 : 건물 기준가액(건물 기준시가 계산방법 준용)';basis='일괄고시 오피스텔·상업용·주택: 국세청 고시 제2025-26호 제2조제1호 — 토지는 소득세법 §99①1가 기준시가, 건물은 국세청장 고시 건물 기준시가 산정방법 준용. 일괄고시액에서 토지분을 빼는 방식이 아님'}
       else{how='토지 기준시가 : 건물 기준시가';basis='시행령 §64①1 본문'}
-      add('토지 기준가액','공시지가 '+fmt(lpv)+'원/㎡ × '+fmt(ls)+'㎡',won(L),'소득세법 §99①1가');
+      add('토지 기준가액',LT?esc(LT):'공시지가 '+fmt(lpv)+'원/㎡ × '+fmt(ls)+'㎡',won(L),'소득세법 §99①1가');
       add('건물 기준가액','㎡당 '+fmt(perM)+'원 × '+fmt(area)+'㎡ (조정률 미적용)',won(B),'건물 기준시가 계산방법 고시 §5② — 부가세 안분에는 개별특성 조정률 미적용')}
     const ratio=L!=null&&B!=null&&(L+B)>0?B/(L+B):null;
     add('안분 기준',how||'감정가액 또는 토지·건물 기준시가 필요',ratio!=null?(Math.round(ratio*1e6)/1e4)+'% (건물)':'-',(basis||'부가세법 §29⑨ / 시행령 §64①')+(ratio==null?' · 기준시가가 없으면 장부가액(없으면 취득가액) 비율로 안분 후 기준시가 재안분(§64①2), 건축 중·미완성 건물은 고시 제2025-26호 §3·§4':''));
@@ -950,14 +968,14 @@ function transJson(){
   const A=S.acq||null,ar=A?S.acqRes||null:null,acqDate=A?A.date:($('acqDate').value||'');
   const lpYear=$('lpYear').value||'?',f=c.f;
   const bArea=()=>S.coll&&S.ho?'면적 '+fmt(c.area)+'㎡(전유 '+fmt(S.sOwn)+' + 공용 '+fmt(S.sPub)+')':'연면적 '+fmt(c.area)+'㎡';
-  const lsTxt=(S.coll?'대지권 ':'토지 ')+fmt(c.ls)+'㎡'+(S.lda?'(대지권비율 '+S.lda.rate+(S.lda.fa?' × 필지 '+fmt(S.lda.fa)+'㎡':'')+')':'');
+  const lsTxt=(S.coll?'대지권 ':'토지 ')+fmt(c.ls)+'㎡'+(S.parcels&&multiP(c.ls)?'('+S.parcels.length+'필지 합계)':S.lda?'(대지권비율 '+S.lda.rate+(S.lda.fa?' × 필지 '+fmt(S.lda.fa)+'㎡':'')+')':'');
   const ms=(S.match||[]).filter(m=>m.item!=='조정률');
   const mStr=m=>m.item+' '+m.src+' → '+m.to+' ['+m.type+']'+(m.type!=='일치'?' 사유: '+(m.note||'가장 유사한 항목 적용'):'');
   const mTxtSU=ms.filter(m=>m.item==='구조지수'||m.item==='용도지수').map(mStr).join('; ');
   const mTxt=ms.map(m=>m.item+' '+m.src+' → '+m.to+' ['+m.type+']'+(m.type!=='일치'?' 사유: '+(m.note||'가장 유사한 항목 적용'):'')).join('; ');
-  const landB=()=>c.lpv&&c.ls?'공시지가 '+fmt(c.lpv)+'원/㎡ × '+lsTxt+' ('+lpYear+'년 개별공시지가)':'공시지가·토지 면적 없음';
+  const landB=()=>landTxt(c.lpv,c.ls)?'필지별 '+landTxt(c.lpv,c.ls)+' ('+lpYear+'년 개별공시지가, 대지권등록부 필지별 비율)':c.lpv&&c.ls?'공시지가 '+fmt(c.lpv)+'원/㎡ × '+lsTxt+' ('+lpYear+'년 개별공시지가)':'공시지가·토지 면적 없음';
   const bldB=()=>c.perM!=null?bArea()+' × ㎡당 '+fmt(c.perM)+'원 (= 신축가격기준액 '+fmt(f[0])+' × 구조 '+f[1]+' × 용도 '+f[2]+' × 위치 '+f[3]+' × 잔가율 '+f[4]+', 1,000원 미만 버림, 조정률 미적용 — '+idxVer(+(base||'').slice(0,4))+') / 지수 매칭: '+(mTxt||'-'):'건물 지수·면적 부족으로 계산 불가';
-  const aLand=ar?ar.aLand:null,aLandB=()=>A&&A.lp&&c.ls?'공시지가 '+fmt(A.lp)+'원/㎡ × '+lsTxt+' ('+(A.lpVia?'이 필지 공시지가가 없어 원래 지번 '+A.lpVia+'의 ':'')+A.lpY+'년 개별공시지가'+(A.lpDe?', 공시일 '+A.lpDe:'')+' — 취득일이 그 필지 공시일 전이면 직전 연도)':'';
+  const aLand=ar?ar.aLand:null,aLandB=()=>A&&landTxt(A.lp,c.ls,A)?'필지별 '+landTxt(A.lp,c.ls,A)+' ('+A.lpY+'년 개별공시지가)':A&&A.lp&&c.ls?'공시지가 '+fmt(A.lp)+'원/㎡ × '+lsTxt+' ('+(A.lpVia?'이 필지 공시지가가 없어 원래 지번 '+A.lpVia+'의 ':'')+A.lpY+'년 개별공시지가'+(A.lpDe?', 공시일 '+A.lpDe:'')+' — 취득일이 그 필지 공시일 전이면 직전 연도)':'';
   if(A&&A.lpDe&&A.date<A.lpDe)C('취득일('+A.date+')이 '+A.lpY+'년 개별공시지가 공시일('+A.lpDe+') 전 — 직전 연도 공시지가 적용 여부 확인');
   const aBldOk=!!(ar&&ar.aBld!=null);const aBld=aBldOk?ar.aBld:null;
   const aBldB=()=>{const x=ar&&ar.bx;return x?bArea()+' × ㎡당 '+fmt(x.pm)+'원 (= 신축가격기준액 '+fmt(x.bb)+'('+A.y+'년, 국세청 고시 '+(BB_NO[A.y]||'?')+') × 구조 '+x.fs+' × 용도 '+x.fu+' × 위치 '+x.li+'(취득 당시 공시지가 '+fmt(A.lp)+'원, '+A.lpY+'년) × 잔가율 '+(Math.round(x.rr*1e4)/1e4)+'('+x.g+'그룹, '+x.built+'년 신축·'+A.y+'년 기준) — 지수표 '+x.AT.y+(x.AT.ok?'':' 대용')+') / 지수 매칭: '+(mTxtSU||'-'):''};
@@ -1125,14 +1143,14 @@ function repBuild(){const c=S.ctx;if(!c)return '';const t=S.title||{};const v=S.
   const obj='<table><tr><th style="width:18%">소재지</th><td colspan="3">'+esc(S.label||'')+(unit?' '+esc(unit):'')+'</td></tr>'
    +'<tr><th>건물명</th><td>'+esc(t.bldNm||'-')+'</td><th style="width:18%">용도</th><td>'+esc(S.use||'-')+(S.etcUse&&S.etcUse!==S.use?' ('+esc(S.etcUse)+')':'')+'</td></tr>'
    +'<tr><th>구조</th><td>'+esc(S.strct||'-')+'</td><th>사용승인일</th><td>'+esc(fmtDay(t.useAprDay))+'</td></tr>'
-   +'<tr><th>'+(S.coll?'대지권 면적':'토지 면적')+'</th><td class="r">'+N(c.ls)+' ㎡'+(S.lda?' <span class="rnote">(대지권비율 '+esc(S.lda.rate)+')</span>':'')+'</td><th>건물 면적</th><td class="r">'+N(c.area)+' ㎡ '+(S.coll?'<span class="rnote">(전용 '+N(S.sOwn)+' + 공용 '+N(S.sPub)+')</span>':'<span class="rnote">(연면적)</span>')+'</td></tr>'
+   +'<tr><th>'+(S.coll?'대지권 면적':'토지 면적')+'</th><td class="r">'+N(c.ls)+' ㎡'+(S.parcels&&multiP(c.ls)?' <span class="rnote">('+S.parcels.length+'필지 합계)</span>':S.lda?' <span class="rnote">(대지권비율 '+esc(S.lda.rate)+')</span>':'')+'</td><th>건물 면적</th><td class="r">'+N(c.area)+' ㎡ '+(S.coll?'<span class="rnote">(전용 '+N(S.sOwn)+' + 공용 '+N(S.sPub)+')</span>':'<span class="rnote">(연면적)</span>')+'</td></tr>'
    +'<tr><th>'+(c.pu==='vat'?'공급계약일':'평가기준일')+'</th><td>'+esc(c.base)+'</td><th>목적</th><td>'+esc(purpTxt)+'</td></tr></table>';
   const f=c.f||[];const idxRows=(S.match||[]).map(m=>'<tr><td class="c">'+esc(m.item)+'</td><td>'+esc(m.src)+'</td><td>'+esc(m.to)+'</td><td class="c">'+esc(m.type)+'</td></tr>').join('');
   const bldCalc='<table><tr><th>기준가격</th><th>구조지수</th><th>용도지수</th><th>위치지수</th><th>잔가율</th>'+(c.useAdj&&c.pu!=='vat'?'<th>조정률</th>':'')+'<th>㎡당 금액</th><th>면적(㎡)</th><th>건물 기준시가</th></tr>'
    +'<tr><td class="r">'+W(f[0])+'</td><td class="r">'+(f[1]??'-')+'</td><td class="r">'+(f[2]??'-')+'</td><td class="r">'+(f[3]??'-')+'</td><td class="r">'+(f[4]??'-')+'</td>'+(c.useAdj&&c.pu!=='vat'?'<td class="r">'+(c.adj??1)+'</td>':'')+'<td class="r">'+W(c.perM)+'</td><td class="r">'+N(c.area)+'</td><td class="r">'+W(c.bld)+'</td></tr></table>'
    +'<p class="rnote">㎡당 금액은 1,000원 미만 버림. 국세청 건물 기준시가 계산방법 고시 제2026-39호.</p>'
    +(idxRows?'<table><tr><th style="width:14%">항목</th><th>건축물대장</th><th>고시 적용 항목</th><th style="width:10%">매칭</th></tr>'+idxRows+'</table>':'');
-  const landCalc='<table><tr><th>개별공시지가(원/㎡)</th><th>기준연도</th><th>'+(S.coll?'대지권 면적':'토지 면적')+'(㎡)</th><th>토지 기준시가</th></tr><tr><td class="r">'+W(c.lpv)+'</td><td class="c">'+esc($('lpYear').value||'-')+'</td><td class="r">'+N(c.ls)+'</td><td class="r">'+W(c.land)+'</td></tr></table>';
+  const MP=multiP(c.ls);const landCalc='<table><tr>'+(MP?'<th>필지</th>':'')+'<th>개별공시지가(원/㎡)</th><th>기준연도</th><th>'+(S.coll?'대지권 면적':'토지 면적')+'(㎡)</th><th>토지 기준시가</th></tr>'+(MP?MP.map(x=>{const l=pLp(x,c.lpv);return '<tr><td>'+esc(x.jb)+' <span class="rnote">('+esc(x.rate)+')</span></td><td class="r">'+W(l)+'</td><td class="c">'+esc(x.main?($('lpYear').value||'-'):(x.lpY||'-'))+'</td><td class="r">'+N(x.ar)+'</td><td class="r">'+W(l?l*x.ar:null)+'</td></tr>'}).join('')+'<tr><th colspan="3">합계</th><td class="r">'+N(c.ls)+'</td><td class="r">'+W(c.land)+'</td></tr>':'<tr><td class="r">'+W(c.lpv)+'</td><td class="c">'+esc($('lpYear').value||'-')+'</td><td class="r">'+N(c.ls)+'</td><td class="r">'+W(c.land)+'</td></tr>')+'</table>';
   let body='';
   if(c.pu==='vat'&&v){
     const hasCt=v.cL!=null&&v.cB!=null;const diff=hasCt&&v.alB?Math.abs(v.cB-v.alB)/v.alB:null;const useAp=v.al&&v.ab;
@@ -1193,6 +1211,8 @@ async function acqLookup(){const d=$('acqDate').value;if(!d){$('acqOut').textCon
   try{if(S.aptRow||(S.ho&&/아파트|공동주택|다세대|연립/.test(S.use+' '+S.etcUse))){const a=await firstHit(v=>nedAlt('getApartHousingPriceAttr',S.pnu,'&stdrYear='+hpY+v),unitVariants(S.dong,S.ho));if(a[0])A.hp=num(a[0].pblntfPc);else A.notes.push(hpY+'년 공동주택가격 조회 안 됨 (공시 전이거나 자료 없음)')}
     else if(!S.ho&&/단독|다가구|다중주택/.test(S.use+' '+S.etcUse)){const h=await nedAlt('getIndvdHousingPriceAttr',S.pnu,'&stdrYear='+hpY);if(h[0])A.hp=num(h[0].housePc||h[0].pblntfPc);else A.notes.push(hpY+'년 개별주택가격 조회 안 됨')}}catch(e){A.notes.push('주택가격: '+e.message)}
   if(A.lp==null){try{const t=await traceParent(S.pnu,d);if(t){A.lp=t.lp;A.lpY=t.y;A.lpDe=t.de;A.lpVia=t.via;A.notes=A.notes.filter(n=>!/개별공시지가 조회 안 됨/.test(n));A.notes.push('이 필지의 공시지가가 없어(분할 전 취득이거나 분할 후 공시 전) 원래 지번 '+t.via+'의 '+t.y+'년 공시지가 적용 — 확인 필요')}}catch(e){A.notes.push('과거 필지 추적: '+e.message)}}
+  if(S.parcels){A.plp={};for(const x of S.parcels){if(x.main)continue;try{const ip=await nedAlt('getIndvdLandPriceAttr',x.pnu,'&stdrYear='+lpY);const i0=ip.find(v=>String(v.stdrMt||'')==='01')||ip[0];if(i0&&i0.pblntfPclnd)A.plp[x.pnu]=num(i0.pblntfPclnd);else A.notes.push(x.jb+' '+lpY+'년 공시지가 조회 안 됨')}catch(e){A.notes.push(x.jb+' 공시지가: '+e.message)}}
+    A.notes.push('대지권 '+S.parcels.length+'필지: 취득 당시 토지는 필지별 공시지가 × 현재 대지권 면적(취득 후 대지권 변경 여부는 등기부 확인)')}
   if(y<2001){try{const ip0=await nedAlt('getIndvdLandPriceAttr',S.pnu,'&stdrYear=2000');const j0=ip0.find(x=>String(x.stdrMt||'')==='01')||ip0[0];if(j0&&j0.pblntfPclnd)A.lp01=num(j0.pblntfPclnd);else A.notes.push('2000년 개별공시지가 조회 안 됨 — 2001.1.1 기준시가 위치지수는 2000년 공시지가로 직접 확인')}catch(e){A.notes.push('2000년 공시지가: '+e.message)}}
   try{const mv=await nedAlt('getLandMoveAttr',S.pnu,'');const mg=mv.filter(m=>/합병/.test(m.ladMvmnPrvonshCodeNm||'')&&String(m.ladMvmnDe||'')>d);
     if(mg.length)A.notes.push('취득일 이후 합병된 필지('+mg.map(m=>m.ladMvmnDe+' '+m.ladMvmnPrvonshCodeNm).join(', ')+') — 현재 면적·공시지가는 합병 후 기준이므로, 취득 당시 값은 합병 전 각 필지의 공시지가×면적으로 따로 계산해야 함(자동 추적 안 함)')}catch(e){}
