@@ -680,13 +680,16 @@ function adjAuto(){
   if(strIdx!=null&&strIdx<1){const r=(t.roofCdNm||'')+' '+(t.etcRoof||'');let g=100;if(/함석|자연석|천막|초가|썬라이트|너와/.test(r))g=60;else if(/패널|칼라|유리|폴리카보|FRP|강판/.test(r))g=80;prod*=g/100;notes.push('Ⅰ지붕('+(r.trim()||'미상')+') '+g)}
   const isRes=/아파트|공동주택|단독|다가구|다세대|연립|다중주택|기숙사/.test(u),isApt=/아파트/.test(u);
   if(!/통나무/.test(S.strct||'')&&(!isRes||isApt)){const fl=+t.grndFlrCnt||0,ta=+t.totArea||0;
-    const AY=+($('baseDate').value||'').slice(0,4)||IDX_YEAR,OLDA=AY<=2016;// 2009~2016 고시 제11조: 층수 5/6~15/16~24/25+ , 연면적 1천/3천 — 2017부터 현행 구간
-    const f=OLDA?(fl<=5?90:fl<=15?100:fl<=24?110:120):(fl<=5?90:fl<=10?100:fl<=15?110:fl<=20?120:130);const a=OLDA?(ta<1000?90:ta<3000?100:110):(ta<1000?90:ta<5000?100:ta<10000?110:ta<50000?120:130);
+    const AY=+($('baseDate').value||'').slice(0,4)||IDX_YEAR,OLDA=AY<=2016;// 2003~2016 상증법용·통합 고시: 층수 5/6~15/16~24/25+ , 연면적 1천/3천 — 2002 이전은 5/6~15/16+ — 2017부터 현행 구간
+    const f=AY<=2002?(fl<=5?90:fl<=15?100:110):OLDA?(fl<=5?90:fl<=15?100:fl<=24?110:120):(fl<=5?90:fl<=10?100:fl<=15?110:fl<=20?120:130);const a=OLDA?(ta<1000?90:ta<3000?100:110):(ta<1000?90:ta<5000?100:ta<10000?110:ta<50000?120:130);
     const g=isApt?f:Math.max(f,a);if(fl||ta){prod*=g/100;notes.push('Ⅱ최고층수 '+fl+'층('+f+')'+(isApt?'':'·연면적 '+fmt(ta)+'㎡('+a+')')+' 중 높은 값 '+g)}}
-  if(/아파트|다세대|연립/.test(u)&&S.sOwn){const g=S.sOwn>=215?140:S.sOwn>=149?120:100;if(g!==100){prod*=g/100;notes.push('Ⅲ공동주택 전용 '+fmt(S.sOwn)+'㎡ '+g)}}
-  else if(/단독|다가구|다중주택/.test(u)&&+t.totArea){const ta=+t.totArea;const g=ta>=331?140:ta>=264?120:100;if(g!==100){prod*=g/100;notes.push('Ⅲ단독 연면적 '+g)}}
+  const AY3=+($('baseDate').value||'').slice(0,4)||IDX_YEAR;// 상증법용 고시 Ⅲ: 2002 이전 아파트만 165/231·단독 264+ 120, 2003~2005 아파트·연립, 2006부터 공동주택
+  const reIII=AY3<=2002?/아파트/:AY3<=2005?/아파트|연립/:/아파트|다세대|연립/;
+  if(reIII.test(u)&&S.sOwn){const g=AY3<=2002?(S.sOwn>=231?140:S.sOwn>=165?120:100):(S.sOwn>=215?140:S.sOwn>=149?120:100);if(g!==100){prod*=g/100;notes.push('Ⅲ공동주택 전용 '+fmt(S.sOwn)+'㎡ '+g)}}
+  else if(/단독|다가구|다중주택/.test(u)&&!/다가구|다중/.test(u)&&+t.totArea){const ta=+t.totArea;const g=AY3<=2002?(ta>=264?120:100):(ta>=331?140:ta>=264?120:100);if(g!==100){prod*=g/100;notes.push('Ⅲ단독 연면적 '+g)}}
   if(!isRes&&S.ho){const o0=S.own&&S.own[0]||{};const fn=o0.flrNo!=null&&o0.flrNo!==''?(/지하/.test(o0.flrGbCdNm||'')?-Math.abs(+o0.flrNo):+o0.flrNo):floorNum(o0.flrNoNm),top=+t.grndFlrCnt||99;let g=null;
-    if(fn===1)g=120;else if(fn===2&&!((+($('baseDate').value||'').slice(0,4)||IDX_YEAR)<=2016))g=105;else if(fn===-1&&top<=5)g=80;else if(fn!=null&&fn<=-2&&top<=5)g=70;
+    const AY4=+($('baseDate').value||'').slice(0,4)||IDX_YEAR;// 상증법용 고시 Ⅳ: 2002 이전 상가1층 없음, 2006 이전 지하층 일률 80, 2007부터 지하2층 이하 70
+    if(fn===1&&AY4>2002)g=120;else if(fn===2&&AY4>2016)g=105;else if(fn===-1&&top<=5)g=80;else if(fn!=null&&fn<=-2&&top<=5)g=AY4<=2006?80:70;
     if(g){prod*=g/100;notes.push('Ⅳ상가 '+(fn<0?'지하'+(-fn):fn)+'층 '+g)}}
   return {v:Math.round(prod*1e6)/1e6,notes}}
 function autoIdx(){
@@ -697,7 +700,7 @@ function autoIdx(){
   if(st&&/기타/.test(S.strct||'')&&stType==='일치'){stType='유사';stNote='대장 "'+S.strct+'"(기타) → 가장 가까운 '+st[2]}
   const by=+($('baseDate').value||'').slice(0,4)||IDX_YEAR,BT=yrTbl(by);S.idxY=BT;S.stNo=parseInt(st[2]);
   if(!$('bBase').dataset.manual)$('bBase').value=((typeof BBASE!=='undefined'&&BBASE[by])||IDX_T[BT.y].bb).toLocaleString('ko-KR');
-  if(IDX_T[BT.y].inc&&/gift|inh/.test($('purpose').value))notes.push('⚠ '+BT.y+'년 표는 소득세법(양도)용 — 상속·증여는 같은 해 상증법용 고시(조정률 포함)로 확인 필요');
+  if(IDX_T[BT.y].inc&&/gift|inh/.test($('purpose').value))notes.push(BT.y>=2002&&BT.ok?'상증법용 '+SJ_NO[BT.y]+' 조정률 구간 적용(신축가격기준액 같음'+([2002,2004].includes(BT.y)?', 구조·용도·위치·잔가율도 원문 전체 대조 일치':'; 구조·용도·위치 표는 소득세법용과 같다고 보고 적용 — 이 해는 표 전체 대조 안 함')+')':'⚠ '+by+'년 상증법용 고시 미확인 — 조정률은 2002년 상증법용 구간 대용, 확인 필요');
   if(BT.y!==2026||!BT.ok)notes.push('지수표 '+BT.y+'년('+IDX_T[BT.y].no+')'+(BT.ok?'':' — '+by+'년 표 미확인, 대용'));
   const sv=strIdxY(S.stNo,st[1],by);
   $('bStr').value=sv/100;notes.push('구조 '+st[2]+' '+sv+' ['+stType+']');M('구조지수',S.strct||'-',st[2]+' ('+sv+(BT.y!==2026?', '+BT.y+'년 표':'')+')',stType,stNote);
@@ -935,6 +938,8 @@ $('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.wr
 
 // ── 양도세 계산기용 JSON (화면에 펼치지 않고 클립보드 복사만) ──
 // 신축가격기준액 고시번호: 법제처 행정규칙 연혁(국세청 건물 기준시가 계산방법 고시, 행정규칙ID 36679)
+// 2002~2008 상속세및증여세법에 의한 건물기준시가 고시(국세청 고시 게시판 원문, 2026-12-16 판독)
+const SJ_NO={2002:'제2001-30호',2003:'제2002-37호',2004:'제2003-39호',2005:'제2004-36호',2006:'제2005-26호',2007:'제2006-40호',2008:'제2007-38호'};
 const BB_NO={2001:'제2000-47호',2002:'제2001-29호',2003:'제2002-36호',2004:'제2003-38호',2005:'제2004-35호',2006:'제2005-25호',2007:'제2006-39호',2008:'제2007-37호',2009:'제2008-48호',2010:'제2009-112호',2011:'제2010-38호',2012:'제2011-23호',2013:'제2013-2호',2014:'제2014-4호',2015:'제2014-44호',2016:'제2014-44호',2017:'제2016-21호',2018:'제2017-37호',2019:'제2018-50호',2020:'제2019-32호',2021:'제2020-42호',2022:'제2021-59호',2023:'제2022-33호',2024:'제2023-26호',2025:'제2024-38호',2026:'제2026-39호'};
 // 잔가율 그룹 체계(철근콘크리트조 Ⅰ그룹 등)가 2026과 같은 첫 시행연도 — 2017.1.1. 시행 제2016-21호 제10조③ (2015.1.1. 시행 제2014-44호까지는 철근콘크리트조 Ⅱ그룹)
 const GRP_SAME_FROM=2009; // 2009~2016은 그해 고시 그룹(resY)으로 계산
